@@ -1,0 +1,24 @@
+name: Exemple quiz (test, aucune publication)
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  quiz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-roboto
+      - run: pip install pillow edge-tts numpy
+      - name: Rendu du quiz d'exemple
+        env: { DEMO: "1", OUT_DIR: out, VOICE: fr-FR-VivienneMultilingualNeural }
+        run: python quiz.py
+      - name: Fichiers de l'exemple
+        run: |
+          D=$(ls out | head -1)
+          gh release create "essai-quiz-${{ github.run_number }}" out/$D/long.mp4 out/$D/short_1.mp4 out/$D/meta.json \
+            --title "Exemple quiz" --notes "Test, non publié."
+        env: { GH_TOKEN: "${{ github.token }}" }
