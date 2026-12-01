@@ -62,7 +62,7 @@ def shell(title, desc, canon, body, root):
 <meta name="description" content="{esc(desc[:155])}"><link rel="canonical" href="{canon}"><link rel="icon" href="{root}assets/logo.jpg"><meta property="og:title" content="{esc(title)}"><meta property="og:image" content="{BASE}/assets/logo.jpg">
 <link rel="alternate" type="application/rss+xml" href="{root}feed.xml"><style>{CSS}</style></head><body><div class="bg"></div>
 <header><a class="brand" href="{root}"><img src="{root}assets/logo.jpg" alt="">Décryptage Express</a><nav class="nets">{netlinks()}</nav></header><main>{body}</main>
-<footer>© 2026 Décryptage Express · L'actu IA, tech et bourse décryptée chaque jour · Contenu réalisé avec l'aide de l'IA</footer>{JS}</body></html>"""
+<section class="card reveal" style="text-align:center"><h2>Ton avis compte</h2><p>Tu aimes Décryptage Express ? Laisse-nous un avis sur Google.</p><p><a class="net" style="--c:#fbbc05" href="https://g.page/r/CeRAGS6flYmtEBM/review" target="_blank" rel="noopener">⭐ Laisser un avis sur Google</a></p></section><footer>© 2026 Décryptage Express · Toute l'actu du sport décryptée chaque jour · Contenu réalisé avec l'aide de l'IA</footer>{JS}</body></html>"""
 
 def add(D):
     m = json.load(open(os.path.join(D, "meta.json")))
@@ -100,7 +100,7 @@ def rebuild():
         open(f"docs/articles/{a['slug']}.html", "w", encoding="utf-8").write(shell(a["title"] + " | Décryptage Express", summ, f"{BASE}/articles/{a['slug']}.html", body, "../"))
     cards = "".join(f'<a class="post reveal" href="articles/{a["slug"]}.html"><small>{a["date"]}</small><h3>{esc(a["title"])}</h3><p>{esc(a["summary"][:150])}…</p></a>' for a in items)
     hero = '<div class="hero"><span class="pill">ACTU IA · TECH · BOURSE</span><h1>Décryptage Express</h1><p>Toute l\'actu IA décryptée simplement, sans blabla. Une vidéo longue et un Short, tous les jours.</p><div class="nets" style="justify-content:center">' + netlinks() + "</div></div>"
-    open("docs/index.html", "w", encoding="utf-8").write(shell("Décryptage Express : l'actu IA, tech et bourse décryptée", "Toute l'actu IA, tech et bourse décryptée chaque jour : Shorts et vidéo longue.", BASE + "/", hero + f'<div class="grid">{cards}</div>', ""))
+    open("docs/index.html", "w", encoding="utf-8").write(shell("Décryptage Express : toute l'actu du sport décryptée", "Toute toute l'actu du sport décryptée chaque jour : Shorts et vidéo longue.", BASE + "/", hero + f'<div class="grid">{cards}</div>', ""))
     esc2 = html.escape; rfc = lambda d: datetime.datetime.strptime(d, "%Y-%m-%d").strftime("%a, %d %b %Y 12:00:00 +0000")
     rss = "".join(f'<item><title>{esc2(a["title"])}</title><link>{BASE}/articles/{a["slug"]}.html</link><guid>{BASE}/articles/{a["slug"]}.html</guid><pubDate>{rfc(a["date"])}</pubDate><description>{esc2(a["summary"])}</description></item>' for a in items)
     open("docs/feed.xml", "w", encoding="utf-8").write(f'<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>Décryptage Express</title><link>{BASE}/</link><description>Actu IA, tech et bourse décryptée</description><language>fr</language>{rss}</channel></rss>')
