@@ -4,8 +4,6 @@ import sys, os, json, html, re, glob, datetime, urllib.request
 BASE = os.environ.get("BLOG_URL", "https://josyei.github.io/decryptage-express-auto")
 CH = "UCUwq8QxrO-DulXvTwH2lT0w"
 NET = [("YouTube", f"https://www.youtube.com/channel/{CH}?sub_confirmation=1", "#ff3b3b"),
-       ("TikTok", "https://www.tiktok.com/@decryptageexpress", "#25f4ee"),
-       ("Instagram", "https://www.instagram.com/decryptageexpress/", "#ff5fa2"),
        ("Facebook", "https://www.facebook.com/profile.php?id=61596391229000", "#4c8dff")]
 esc = html.escape
 norm = lambda s: re.sub(r"[^a-z0-9]+", " ", s.lower().encode("ascii", "ignore").decode()).strip()
@@ -95,11 +93,10 @@ def rebuild():
     for a in items:
         sec = sections(a["desc"]); summ = (sec[0][1][0] if sec and sec[0][1] else a["title"])
         a["summary"] = summ
-        vid = (f'<div class="reveal" style="display:flex;justify-content:center;margin:26px 0"><blockquote class="tiktok-embed" cite="https://www.tiktok.com/@decryptageexpress.com/video/{a["tt"]}" data-video-id="{a["tt"]}" style="max-width:605px;min-width:325px"><section></section></blockquote><script async src="https://www.tiktok.com/embed.js"></script></div>' if a.get("tt") else
-               f'<div class="video reveal"><iframe src="https://www.youtube.com/embed/{a["yt"]}" title="{esc(a["title"])}" allowfullscreen loading="lazy"></iframe></div>' if a.get("yt")
+        vid = (f'<div class="video reveal"><iframe src="https://www.youtube.com/embed/{a["yt"]}" title="{esc(a["title"])}" allowfullscreen loading="lazy"></iframe></div>' if a.get("yt")
                else f'<div class="video reveal"><iframe src="https://www.youtube.com/embed/videoseries?list=UU{CH[2:]}" title="Dernières vidéos" allowfullscreen loading="lazy"></iframe></div>')
         body = (f'<div class="hero"><span class="pill">VIDÉO DU {a["date"][8:]}/{a["date"][5:7]}/{a["date"][:4]}</span><h1>{esc(a["title"])}</h1></div>{vid}{render_body(sec)}'
-                f'<div class="cta reveal card"><h2>Ne rate aucun décryptage</h2><p>Abonne-toi sur tous nos réseaux : Une vidéo longue et un Short, tous les jours.</p><div class="nets" style="justify-content:center">{netlinks()}</div></div>')
+                f'<div class="cta reveal card"><h2>Ne rate aucun décryptage</h2><p>Abonne-toi sur YouTube et Facebook pour ne rien rater.</p><div class="nets" style="justify-content:center">{netlinks()}</div></div>')
         open(f"docs/articles/{a['slug']}.html", "w", encoding="utf-8").write(shell(a["title"] + " | Décryptage Express", summ, f"{BASE}/articles/{a['slug']}.html", body, "../"))
     cards = "".join(f'<a class="post reveal" href="articles/{a["slug"]}.html"><small>{a["date"]}</small><h3>{esc(a["title"])}</h3><p>{esc(a["summary"][:150])}…</p></a>' for a in items)
     hero = '<div class="hero"><span class="pill">ACTU IA · TECH · BOURSE</span><h1>Décryptage Express</h1><p>Toute l\'actu IA décryptée simplement, sans blabla. Une vidéo longue et un Short, tous les jours.</p><div class="nets" style="justify-content:center">' + netlinks() + "</div></div>"
