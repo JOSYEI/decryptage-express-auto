@@ -44,7 +44,7 @@ RÈGLES STRICTES : utilise UNIQUEMENT les faits présents dans les titres et sou
 n'invente aucun chiffre, citation, date ni nom ; si une information manque, dis-le franchement
 (« les détails ne sont pas encore connus ») ; cite les sources à voix haute (« selon L'Usine Digitale »).
 Structure : accroche choc, contexte en 2 phrases, ce qui change, limites et questions ouvertes,
-conclusion courte + invitation à s'abonner (« Abonne-toi, une vidéo chaque jour à 10h »).
+conclusion courte + invitation à s'abonner (« Abonne-toi pour ne rien rater »).
 Réponds UNIQUEMENT en JSON : {"title": "...(max 90 car., mots-clés robots humanoïdes)",
 "description": "2-3 phrases", "hashtags": ["#..."] (8 à 12, bien nichés),
 "scenes": [{"narration": "40 à 70 mots", "onscreen": "6 mots max", "keywords": ["3 termes de recherche EN ANGLAIS pour des photos libres, ex: humanoid robot factory"], "highlight": true|false}]}
@@ -59,7 +59,7 @@ MOCK_SCRIPT = {
          "onscreen": "Essai du pipeline", "keywords": ["humanoid robot", "robot factory", "artificial intelligence"], "highlight": True},
         {"narration": "Cette scène vérifie le montage, les titres à l'écran et la synchronisation. " * 3,
          "onscreen": "Montage et titres", "keywords": ["robot arm", "technology lab"], "highlight": False},
-        {"narration": "Dernière scène : abonne-toi pour une nouvelle vidéo chaque jour à dix heures. " * 3,
+        {"narration": "Dernière scène : abonne-toi pour ne rien rater. " * 3,
          "onscreen": "Abonne-toi", "keywords": ["robot hand", "futuristic city"], "highlight": True},
     ],
 }
@@ -84,11 +84,15 @@ def llm_script(topic):
         sys.exit("LLM_API_KEY manquante dans config.env")
     base = (ENV.get("LLM_BASE_URL") or "https://api.deepseek.com").rstrip("/")
     model = ENV.get("LLM_MODEL") or "deepseek-chat"
+    try:
+        _ins = "\n".join(json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "insights.json")))["consignes"])
+    except Exception:
+        _ins = ""
     facts = "\n".join(f"- {a['title']} (source : {a['source']}, {a['published'][:10]})"
                       for a in topic["articles"])
     body = json.dumps({"model": model, "temperature": 0.4,
                        "response_format": {"type": "json_object"},
-                       "messages": [{"role": "system", "content": PROMPT},
+                       "messages": [{"role": "system", "content": PROMPT + (("\nConsignes tirées des statistiques réelles de la chaîne (à appliquer pour améliorer les vues) :\n" + _ins) if _ins else "")},
                                     {"role": "user", "content": f"Sujet : {topic['title']}\nFaits disponibles :\n{facts}"}]}).encode()
     req = urllib.request.Request(base + "/chat/completions", data=body,
                                  headers={"Content-Type": "application/json", "Authorization": "Bearer " + key})
