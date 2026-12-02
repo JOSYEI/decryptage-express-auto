@@ -80,6 +80,7 @@ def veille():
     items = []
     for u in FEEDS:
         try:
+            time.sleep(0.8)
             root = lire(u)
         except Exception as e:
             print("flux ignoré", u[:50], e); continue
@@ -266,6 +267,18 @@ Aucun fait, chiffre ou nom absent des articles. Pas de phrase creuse ni de rempl
         exclus.append(sujet); last = (b or {}).get("why") or "réponse invalide"; print("écarté :", last); continue
     v = (b.get("voix") or "").strip()
     nb = len(v.split())
+    for _ in range(2):  # trop long pour un Short de 26 s : le modèle condense en gardant l'essentiel
+        if nb <= 66:
+            break
+        P4 = f"""Condense cette voix off de Short à 58-64 mots MAXIMUM (elle en compte {nb}). Garde : l'accroche, les 2 faits les plus forts avec leurs chiffres et noms, UNE phrase de décryptage (enjeu), la question, et finis EXACTEMENT par « Dis-le en commentaire et abonne-toi ! ». N'ajoute aucun fait nouveau.
+Voix : {v}
+Réponds UNIQUEMENT en JSON : {{"voix":"...","chips":["une étiquette MAJUSCULES de 22 caractères max par phrase, dans l'ordre"]}}"""
+        r2 = jparse(llm(P4)) or {}
+        if r2.get("voix"):
+            v = r2["voix"].strip(); nb = len(v.split())
+            b["voix"] = v
+            if r2.get("chips"):
+                b["chips"] = r2["chips"]
     if not 50 <= nb <= 68 or not v.endswith("abonne-toi !") or len(b.get("faits") or []) < 4:
         exclus.append(sujet); last = f"voix invalide ({nb} mots, {len(b.get('faits') or [])} faits)"; print("écarté :", last); continue
     corpus = re.sub(r"\s+", " ", (SRC + DOC).lower().replace("’", "'")) + " franceinfo rmc sport lequipe l'équipe le monde le parisien eurosport ouest-france yahoo"
