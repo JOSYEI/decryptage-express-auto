@@ -3,10 +3,7 @@ name: Short sport (veille -> vidéo -> publication programmée 6h / 6h15 / 6h30 
 # Les crons sont donnés pour l'heure d'hiver ET d'été ; l'étape « Porte » ne laisse passer que le bon.
 on:
   schedule:
-    - cron: "30 4 * * *"       # 5h30 en hiver : prépare les 3 Shorts de 6h, 6h15, 6h30
-    - cron: "30 3 * * *"       # 5h30 en été
-    - cron: "50 6,10,14 * * *" # 7h50 / 11h50 / 15h50 en hiver : Shorts de 8h, 12h, 16h
-    - cron: "50 5,9,13 * * *"  # 7h50 / 11h50 / 15h50 en été
+    - cron: "7,27,47 * * * *"   # toutes les 20 min : la porte ne laisse passer que le bloc à faire, et rattrape les retards de GitHub
   workflow_dispatch:
     inputs:
       forcer:
@@ -30,21 +27,37 @@ jobs:
         env: { FORCER: "${{ inputs.forcer }}" }
         run: |
           python3 - <<'EOF' >> "$GITHUB_OUTPUT"
-          import datetime as dt, os, zoneinfo
+          import datetime as dt, json, os, zoneinfo
           p = zoneinfo.ZoneInfo("Europe/Paris"); n = dt.datetime.now(p)
-          # minute du jour -> (fenêtre de veille, heures de publication)
-          cibles = {330: ("de 21h hier à 5h30", [(6, 0), (6, 15), (6, 30)]), 470: ("de 16h hier à 7h30", [(8, 0)]),
-                    710: ("de 8h à 11h30", [(12, 0)]), 950: ("de 12h à 15h30", [(16, 0)])}
           m = n.hour * 60 + n.minute
-          h = min(cibles, key=lambda c: abs(c - m))
-          ok = abs(h - m) <= 40
+          jour = n.strftime("%Y-%m-%d")
+          etat = json.load(open("sport_state.json")) if os.path.exists("sport_state.json") else {}
+          # nom, minute de départ, fenêtre de veille, heures de publication, retard maximum toléré (minutes après le dernier créneau)
+          blocs = [("matin", 330, "de 21h hier à 5h30", [(6, 0), (6, 15), (6, 30)], 60),
+                   ("8h", 450, "de 16h hier à 7h30", [(8, 0)], 120),
+                   ("12h", 690, "de 8h à 11h30", [(12, 0)], 120),
+                   ("16h", 930, "de 12h à 15h30", [(16, 0)], 120)]
           forcer = os.environ.get("FORCER") == "true"
+          go, fen, slots, cle = False, "", [], ""
           if forcer:
-              slots = [n + dt.timedelta(minutes=20)]
+              go, fen, slots, cle = True, "de 16h hier à maintenant", [n + dt.timedelta(minutes=20)], "forcer"
           else:
-              slots = [n.replace(hour=a_, minute=b_, second=0, microsecond=0) for a_, b_ in cibles[h][1]]
-          print("go=" + ("true" if ok or forcer else "false"))
-          print("fenetre=" + ("de 16h hier à maintenant" if forcer else cibles[h][0]))
+              for nom, dep, f, hs, tol in blocs:
+                  k = f"{jour}-{nom}"
+                  st = etat.get(k, {})
+                  dernier = hs[-1][0] * 60 + hs[-1][1]
+                  if st.get("done") or m < dep or m > dernier + tol:
+                      continue
+                  t, prec = [], None
+                  for h_, mi_ in hs:
+                      c = n.replace(hour=h_, minute=mi_, second=0, microsecond=0)
+                      c = max(c, n + dt.timedelta(minutes=10)) if prec is None else max(c, prec + dt.timedelta(minutes=15))
+                      t.append(c); prec = c
+                  go, fen, slots, cle = True, f, t, k
+                  break
+          print("go=" + ("true" if go else "false"))
+          print("fenetre=" + fen)
+          print("cle=" + cle)
           print("slots=" + ",".join(str(int(x.timestamp())) for x in slots))
           EOF
           cat "$GITHUB_OUTPUT"
@@ -66,7 +79,7 @@ jobs:
           HOOK: ${{ secrets.MAKE_WEBHOOK_URL }}
         run: |
           git config user.name "de-auto"; git config user.email "de-auto@users.noreply.github.com"
-          mkdir -p work
+          mkdir -p work; PUB=0
           for SA in ${SLOTS//,/ }; do
             export SCHEDULE_AT=$SA
             rm -rf work/out work/brief.json
@@ -78,6 +91,7 @@ jobs:
             if [ -z "$YT_REFRESH_TOKEN" ]; then   # pas de programmation par l'API : on attend l'heure pile (Make publie aussitôt)
               NOW=$(date +%s); [ "$SA" -gt "$NOW" ] && [ $((SA-NOW)) -lt 5400 ] && sleep $((SA-NOW))
             fi
+            PUB=$((PUB+1))
             TAG="sport-$(date +%Y%m%d-%H%M%S)"
             gh release create "$TAG" "$D/video.mp4" "$D/cover.jpg" "$D/meta.json" --title "$TAG" --notes "Short sport automatique"
             B="https://github.com/${{ github.repository }}/releases/download/$TAG"
@@ -93,3 +107,24 @@ jobs:
             git commit -m "Journal Short sport" || true
             git pull --rebase -q || true; git push || true
           done
+          echo "$PUB" > work/pub_count
+      - name: Mémoriser le bloc traité (rattrapage des retards, pas de doublon)
+        if: steps.porte.outputs.go == 'true' && steps.porte.outputs.cle != 'forcer'
+        env:
+          CLE: ${{ steps.porte.outputs.cle }}
+        run: |
+          python3 - <<'EOF'
+          import json, os
+          pub = int(open("work/pub_count").read().strip() or 0) if os.path.exists("work/pub_count") else 0
+          e = json.load(open("sport_state.json")) if os.path.exists("sport_state.json") else {}
+          st = e.get(os.environ["CLE"], {"tries": 0})
+          st["tries"] = st.get("tries", 0) + 1
+          st["done"] = pub > 0 or st["tries"] >= 3
+          st["publiees"] = pub
+          e[os.environ["CLE"]] = st
+          e = dict(sorted(e.items())[-40:])
+          json.dump(e, open("sport_state.json", "w"), indent=1)
+          EOF
+          git config user.name "de-auto"; git config user.email "de-auto@users.noreply.github.com"
+          git add sport_state.json && git commit -qm "État Short sport" || true
+          git pull --rebase -q || true; git push || true
