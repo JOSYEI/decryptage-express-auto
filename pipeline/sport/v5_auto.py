@@ -4,7 +4,7 @@ from multiprocessing import Pool
 W,H,FPS=1080,1920,24
 SC=1.5
 words=json.load(open('vo_full.json'))
-VOE=words[-1][2];TOTAL=VOE+2.6
+VOE=words[-1][2];TOTAL=VOE+1.4
 NF=int(TOTAL*FPS)
 import os
 CFG=json.load(open('cfg.json'))
@@ -94,7 +94,7 @@ def subtitle(d,T):
                 x+=d.textlength(t,font=f)+sp_
             return
 def cta(d,T):
-    s=VOE-2.0
+    s=CFG.get('cta',VOE-2.0)
     if T<s:return
     lt=T-s;e=ease(lt/0.5);cx=W//2;y=1330
     pill(d,cx,y,720,160,RD);tx(d,"S'ABONNER",(cx-30,y),70,WH)

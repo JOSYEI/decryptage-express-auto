@@ -30,9 +30,38 @@ async def tts():
     json.dump(w, open("vo_full.json", "w"), ensure_ascii=False)
     return w
 words = asyncio.run(tts())
-TOTAL = words[-1][2] + 2.6
-if not 16 <= TOTAL <= 26:
-    print(f"durée {TOTAL:.1f}s hors 16–26 s : abandon"); json.dump({"status": "skip"}, open("brief.json", "w")); sys.exit(0)
+
+def resserrer(words, pause=0.20):
+    """Supprime les silences de la voix de synthèse (>0.3 s entre mots) : voix fluide, sans coupures."""
+    import numpy as np
+    SR = 44100
+    raw = sp.check_output(["ffmpeg", "-v", "error", "-i", "vo_full.mp3", "-f", "f32le", "-ac", "1", "-ar", str(SR), "-"])
+    a = np.frombuffer(raw, dtype=np.float32)
+    groups, cur = [], [0]
+    for i in range(1, len(words)):
+        if words[i][1] - words[i - 1][2] > 0.3: groups.append(cur); cur = []
+        cur.append(i)
+    groups.append(cur)
+    out, new, t = [], [None] * len(words), 0.0
+    for gi, g in enumerate(groups):
+        s0 = max(0.0, words[g[0]][1] - 0.04); e0 = words[g[-1]][2] + 0.06
+        if gi == len(groups) - 1: e0 = len(a) / SR
+        out.append(a[int(s0 * SR):int(e0 * SR)])
+        for i in g:
+            new[i] = [words[i][0], t + words[i][1] - s0, t + words[i][2] - s0]
+        t += (e0 - s0)
+        if gi < len(groups) - 1:
+            out.append(np.zeros(int(pause * SR), dtype=np.float32)); t += pause
+    y = np.concatenate(out)
+    p = sp.Popen(["ffmpeg", "-y", "-v", "error", "-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", "-", "-b:a", "128k", "vo_full.mp3"], stdin=sp.PIPE)
+    p.communicate(y.tobytes())
+    json.dump(new, open("vo_full.json", "w"), ensure_ascii=False)
+    return new
+
+words = resserrer(words)
+TOTAL = words[-1][2] + 1.4
+if not 15 <= TOTAL <= 26:
+    print(f"durée {TOTAL:.1f}s hors 15–26 s : abandon"); json.dump({"status": "skip"}, open("brief.json", "w")); sys.exit(0)
 NS = int(math.ceil(TOTAL / 1.5))
 
 # 2) images neuves (lieux/objets, jamais de personnes), dédoublonnées
@@ -101,7 +130,7 @@ for i, (s, label) in enumerate(zip(starts, b.get("chips", []))):
     nxt = words[starts[i + 1]][1] if i + 1 < len(starts) else words[-1][1]
     if i == len(starts) - 1: continue  # la dernière phrase (appel à commenter) n'a pas d'étiquette
     chips.append([round(t0, 2), round(max(t0 + 1.8, nxt - 0.3), 2), label[:24]])
-json.dump({"brk": brk, "chips": chips}, open("cfg.json", "w"), ensure_ascii=False)
+json.dump({"brk": brk, "chips": chips, "cta": round(words[starts[-1]][1], 2)}, open("cfg.json", "w"), ensure_ascii=False)
 
 # 4) audio + vidéo
 sp.check_call([sys.executable, os.path.join(HERE, "audio5.py")])

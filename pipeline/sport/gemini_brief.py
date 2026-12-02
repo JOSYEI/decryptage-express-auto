@@ -61,7 +61,7 @@ de polémiques du sport français (tous sports, football, rugby, judo, tennis, c
 d'information sérieuses. Jamais de score, de chiffre ou de citation non confirmé. Si aucun sujet ne convient, réponds {{"status":"skip","why":"..."}}.
 3) Réponds UNIQUEMENT par un objet JSON :
 {{"status":"ok","sujet":"titre court du sujet","faits":["fait 1 vérifié","fait 2",...],"sources":["média 1","média 2"],
- "voix":"voix off en français, 45 à 58 mots, 5 à 7 phrases courtes, tutoiement, commence par l'accroche la plus forte, utilise « selon » ou « affirme » pour les déclarations, finit EXACTEMENT par « Qui a raison ? Dis-le en commentaire ! » (ou une question adaptée suivie de « Dis-le en commentaire ! »)",
+ "voix":"voix off en français, 58 à 70 mots, 6 à 8 phrases courtes, tutoiement, commence par l'accroche la plus forte, utilise « selon » ou « affirme » pour les déclarations, finit par une question adaptée puis EXACTEMENT « Dis-le en commentaire et abonne-toi ! »",
  "chips":["étiquette 1 (max 22 caractères, MAJUSCULES)","étiquette 2",...],
  "pages_wikipedia":["Page_de_lieu_ou_objet_1","...(8 à 14 pages anglaises ou françaises de LIEUX, stades, villes, salles, trophées, objets liés au sujet — JAMAIS de page de personne)"],
  "titre":"titre YouTube viral à mots-clés, 60 à 95 caractères, sans point final",

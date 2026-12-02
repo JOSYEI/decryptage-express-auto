@@ -1,5 +1,5 @@
 import json,numpy as np,subprocess as sp,wave
-SR=44100;w=json.load(open('vo_full.json'));VOE=w[-1][2];TOT=VOE+2.6;N=int(TOT*SR);t=np.arange(N)/SR
+SR=44100;w=json.load(open('vo_full.json'));VOE=w[-1][2];TOT=VOE+1.4;N=int(TOT*SR);t=np.arange(N)/SR
 rng=np.random.default_rng(11)
 b=sp.check_output(['ffmpeg','-v','error','-i','vo_full.mp3','-f','f32le','-ac','1','-ar',str(SR),'-'])
 v=np.frombuffer(b,dtype=np.float32).copy();v=v/np.abs(v).max()*0.9
