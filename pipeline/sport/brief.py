@@ -92,6 +92,11 @@ def veille():
         autres = {y["media"] for y in unique if y["media"] != x["media"] and len(x["_m"] & y["_m"]) >= 3}
         x["_n"] = len(autres)
         x["_s"] = 3 * len(autres) + 2 * any(p in x["titre"].lower() for p in POL) + 2 * bool(x["_m"] & tend)
+    FR = ("psg", "paris", "marseille", "om ", "lyon", "monaco", "lens", "rennes", "lille", "nice", "bleus", "deschamps", "mbappé", "dupont", "riner",
+          "ligue 1", "top 14", "ffr", "fff", "lfp", "france", "français", "française", "tricolore", "tour de france", "roland-garros", "marseillais", "parisien", "nantes", "bordeaux", "strasbourg", "toulouse", "montpellier", "toulon", "racing")
+    for x in unique:
+        if any(f in (x["titre"] + " ").lower() for f in FR):
+            x["_s"] += 6
     unique = [x for x in unique if x["_n"] >= 1]
     unique.sort(key=lambda x: -x["_s"])
     out, garde = [], []
@@ -156,7 +161,7 @@ if len(ITEMS) < 3:
 DOC = json.dumps(ITEMS, ensure_ascii=False)
 P1 = f"""Nous sommes le {now.strftime('%d/%m/%Y à %Hh%M')} (heure de Paris). Tu es rédacteur pour « Décryptage Express », média français
 de polémiques du sport français (tous sports, football, rugby, judo, tennis, cyclisme, etc.).
-1) Voici les articles trouvés par la veille ({FEN}) :\n{DOC}\nChoisis une polémique, déclaration, affaire, décision ou tension concernant le sport français (sportifs, clubs ou instances françaises). Évite : {deja or 'aucun sujet déjà traité'}.
+1) Voici les articles trouvés par la veille ({FEN}) :\n{DOC}\nChoisis la polémique, déclaration, affaire, décision ou tension la plus forte concernant le sport français (sportifs, clubs, instances françaises, ou événement qui touche la France). Tu DOIS choisir le meilleur sujet disponible dès qu'il est repris par au moins deux médias ; ne réponds skip que si vraiment aucun sujet n'est repris par deux médias. Évite : {deja or 'aucun sujet déjà traité'}.
 2) Choisis LE sujet le plus recherché dont les faits sont CERTAINS : le sujet doit apparaître chez AU MOINS DEUX médias différents dans la liste ci-dessus ; n'utilise QUE des faits écrits dans ces articles. Jamais de score, chiffre ou citation absent des articles, rien d'inventé. Si aucun sujet ne convient, réponds {{"status":"skip","why":"..."}}.
 3) Réponds UNIQUEMENT par un objet JSON :
 {{"status":"ok","sujet":"titre court du sujet","faits":["fait 1 vérifié","fait 2",...],"sources":["média 1","média 2"],
