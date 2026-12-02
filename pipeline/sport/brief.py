@@ -209,9 +209,11 @@ r = jparse(llm(P3)) or {}
 if not r.get("voix") or not 38 <= len(r["voix"].split()) <= 80 or not r["voix"].strip().endswith("abonne-toi !"):
     skip("réécriture de la voix invalide")
 # Garde-fou anti-invention : chaque chiffre et chaque nom propre de la voix doit figurer dans les articles de la veille
-corpus = re.sub(r"\s+", " ", DOC.lower()) + " franceinfo rmc sport lequipe l'équipe le monde le parisien eurosport ouest-france yahoo"
+corpus = re.sub(r"\s+", " ", DOC.lower().replace("’", "'")) + " franceinfo rmc sport lequipe l'équipe le monde le parisien eurosport ouest-france yahoo"
 sans_tete = re.sub(r"(^|[.!?]\s+)\S+", r"\1", r["voix"])
-suspects = [w for w in re.findall(r"\d+|[A-ZÀ-Ý][\wà-ÿ'’-]{3,}", sans_tete) if w.lower() not in corpus and w not in ("Dis-le", "Décryptage", "Express")]
+toks = re.findall(r"\d+|[A-ZÀ-Ý][\wà-ÿ'’-]{3,}", sans_tete)
+toks = [p for w in toks for p in re.split(r"['’-]", w) if len(p) >= 4 or p.isdigit()]
+suspects = [w for w in toks if w.lower() not in corpus and w not in ("Décryptage", "Express")]
 if suspects:
     skip("éléments absents des articles : " + ", ".join(suspects[:6]))
 b["voix"], b["chips"], b["faits"] = r["voix"], r.get("chips") or b.get("chips") or [], fc
