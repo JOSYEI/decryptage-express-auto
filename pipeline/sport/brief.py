@@ -47,6 +47,20 @@ def skip(why):
     sys.exit(0)
 
 
+def recent(d, heures=40):
+    """Écarte les articles anciens ou sans date fiable de plus de 40 h (évite les mélanges de dates)."""
+    if not d:
+        return True
+    try:
+        import email.utils
+        t = email.utils.parsedate_to_datetime(d)
+        if t.tzinfo is None:
+            t = t.replace(tzinfo=dt.timezone.utc)
+        return (dt.datetime.now(dt.timezone.utc) - t).total_seconds() <= heures * 3600
+    except Exception:
+        return True
+
+
 def lire(u):
     req = urllib.request.Request(urllib.parse.quote(u, safe=":/?&=+%"), headers={"User-Agent": "Mozilla/5.0"})
     return ET.fromstring(urllib.request.urlopen(req, timeout=30).read())
@@ -75,7 +89,7 @@ def veille():
             d = re.sub(r"\s+", " ", d.replace("&nbsp;", " ")).strip()[:160]
             src = (it.findtext("source") or "").strip() or urllib.parse.urlparse(u).netloc.replace("www.", "")
             t = re.sub(r"\s+[-–|]\s+[^-–|]{2,40}$", "", t)
-            if t:
+            if t and recent(it.findtext("pubDate")):
                 items.append({"media": src, "titre": t, "extrait": d, "date": it.findtext("pubDate") or "", "lien": (it.findtext("link") or "").strip()})
     tend = set()
     try:
@@ -194,7 +208,7 @@ def texte_article(u):
 DEJA_LABEL = "; ".join(deja)
 exclus = []
 last = "aucun sujet"
-for tentative in range(3):
+for tentative in range(6):
     DOC = json.dumps(ITEMS, ensure_ascii=False)
     P1 = f"""Nous sommes le {now.strftime('%d/%m/%Y à %Hh%M')} (heure de Paris). Tu es rédacteur pour « Décryptage Express », média français de polémiques du sport français.
 Articles trouvés par la veille ({FEN}) :\n{DOC}
@@ -225,8 +239,8 @@ Réponds UNIQUEMENT en JSON : {{"status":"ok","sujet":"titre court du sujet","mo
             vus.add(x["media"]); textes.append({"media": x["media"], "titre": x["titre"], "texte": t})
         if len(textes) >= 5:
             break
-    if not textes:
-        textes = [{"media": x["media"], "titre": x["titre"], "texte": x["extrait"]} for x in lies[:6]]
+    if len(textes) < 2:
+        exclus.append(sujet); last = f"moins de 2 articles lisibles ({len(textes)})"; print("écarté :", last); continue
     print("articles lus :", [(t["media"], len(t["texte"])) for t in textes])
     SRC = json.dumps(textes, ensure_ascii=False)
     P2 = f"""Tu es journaliste vérificateur et rédacteur pour « Décryptage Express » (Short de 20 secondes). Sujet : {sujet}.
