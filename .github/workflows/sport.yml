@@ -1,10 +1,12 @@
-name: Short sport (veille Gemini -> vidéo -> publication programmée 8h / 12h / 16h)
+name: Short sport (veille -> vidéo -> publication programmée 6h / 6h15 / 6h30 / 8h / 12h / 16h)
 # Aucun agent Claude, aucun ordinateur : tout tourne ici. Heures de Paris : veille ~7h -> publication 8h ; ~11h -> 12h ; ~15h -> 16h.
 # Les crons sont donnés pour l'heure d'hiver ET d'été ; l'étape « Porte » ne laisse passer que le bon.
 on:
   schedule:
-    - cron: "58 5,9,13 * * *"   # 6h58 / 10h58 / 14h58 en hiver (UTC+1)
-    - cron: "58 4,8,12 * * *"   # 6h58 / 10h58 / 14h58 en été (UTC+2)
+    - cron: "30 4 * * *"       # 5h30 en hiver : prépare les 3 Shorts de 6h, 6h15, 6h30
+    - cron: "30 3 * * *"       # 5h30 en été
+    - cron: "50 6,10,14 * * *" # 7h50 / 11h50 / 15h50 en hiver : Shorts de 8h, 12h, 16h
+    - cron: "50 5,9,13 * * *"  # 7h50 / 11h50 / 15h50 en été
   workflow_dispatch:
     inputs:
       forcer:
@@ -18,7 +20,7 @@ concurrency: sport
 jobs:
   short:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -30,35 +32,32 @@ jobs:
           python3 - <<'EOF' >> "$GITHUB_OUTPUT"
           import datetime as dt, os, zoneinfo
           p = zoneinfo.ZoneInfo("Europe/Paris"); n = dt.datetime.now(p)
-          cibles = {7: "de 16h hier à 7h", 11: "de 8h à 11h", 15: "de 12h à 15h"}
+          # minute du jour -> (fenêtre de veille, heures de publication)
+          cibles = {330: ("de 21h hier à 5h30", [(6, 0), (6, 15), (6, 30)]), 470: ("de 16h hier à 7h30", [(8, 0)]),
+                    710: ("de 8h à 11h30", [(12, 0)]), 950: ("de 12h à 15h30", [(16, 0)])}
           m = n.hour * 60 + n.minute
-          h = min(cibles, key=lambda c: abs(c * 60 - m))
-          ok = abs(h * 60 - m) <= 50
+          h = min(cibles, key=lambda c: abs(c - m))
+          ok = abs(h - m) <= 40
           forcer = os.environ.get("FORCER") == "true"
-          pub = n.replace(hour=h + 1, minute=0, second=0, microsecond=0)
-          if forcer or pub <= n + dt.timedelta(minutes=15): pub = n + dt.timedelta(minutes=20)
+          if forcer:
+              slots = [n + dt.timedelta(minutes=20)]
+          else:
+              slots = [n.replace(hour=a_, minute=b_, second=0, microsecond=0) for a_, b_ in cibles[h][1]]
           print("go=" + ("true" if ok or forcer else "false"))
-          print("fenetre=" + ("de 16h hier à maintenant" if forcer else cibles[h]))
-          print("schedule_at=" + str(int(pub.timestamp())))
+          print("fenetre=" + ("de 16h hier à maintenant" if forcer else cibles[h][0]))
+          print("slots=" + ",".join(str(int(x.timestamp())) for x in slots))
           EOF
           cat "$GITHUB_OUTPUT"
       - name: Outils
         if: steps.porte.outputs.go == 'true'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && pip install pillow edge-tts numpy
-      - name: Veille RSS et rédaction (DeepSeek via GitHub Models)
-        if: steps.porte.outputs.go == 'true'
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          FENETRE: ${{ steps.porte.outputs.fenetre }}
-        run: mkdir -p work && cd work && python3 ../pipeline/sport/brief.py
-      - name: Vidéo
-        if: steps.porte.outputs.go == 'true'
-        run: cd work && python3 ../pipeline/sport/build_short.py
-      - name: Publication programmée (YouTube + Facebook)
+      - name: Veille, vidéo et publication programmée (un tour par créneau, jamais de doublon)
         if: steps.porte.outputs.go == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          SCHEDULE_AT: ${{ steps.porte.outputs.schedule_at }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          FENETRE: ${{ steps.porte.outputs.fenetre }}
+          SLOTS: ${{ steps.porte.outputs.slots }}
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
@@ -66,23 +65,31 @@ jobs:
           FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
           HOOK: ${{ secrets.MAKE_WEBHOOK_URL }}
         run: |
-          D=$(ls -d work/out/*-short 2>/dev/null | tail -1)
-          [ -n "$D" ] && [ -f "$D/video.mp4" ] || { echo "Aucune vidéo (aucun sujet vérifié) : rien à publier."; exit 0; }
-          TAG="sport-$(date +%Y%m%d-%H%M)"
-          gh release create "$TAG" "$D/video.mp4" "$D/cover.jpg" "$D/meta.json" --title "$TAG" --notes "Short sport automatique"
-          B="https://github.com/${{ github.repository }}/releases/download/$TAG"
-          YT=false; python3 publish.py "$D" && YT=true || echo "YouTube direct non publié"
-          FB=false; python3 publish_meta.py "$D" fb "$B/video.mp4" && FB=true || echo "Facebook direct non publié"
-          if { [ "$YT" = false ] || [ "$FB" = false ]; } && [ -n "$HOOK" ]; then
-            [ "$FB" = true ] && FULL=false || FULL=true
-            jq -n --argjson full "$FULL" --argjson skip "$YT" --arg v "$B/video.mp4" --arg c "$B/cover.jpg" --slurpfile m "$D/meta.json" \
-              '{full:$full, ig_metricool:true, skip_youtube:$skip, mode:"short", video_url:$v, cover_url:$c, title:$m[0].title, description:$m[0].description, tags:$m[0].tags, fb_text:($m[0].description[0:2000]), ig_text:"", pinned_comment:$m[0].pinned_comment}' \
-              | curl -sS -X POST -H "Content-Type: application/json" -d @- "$HOOK"
-          fi
-      - name: Journal
-        if: steps.porte.outputs.go == 'true'
-        run: |
           git config user.name "de-auto"; git config user.email "de-auto@users.noreply.github.com"
-          git add sport_history.json used_images.json 2>/dev/null || true
-          git commit -m "Journal Short sport" || true
-          git pull --rebase -q || true; git push || true
+          mkdir -p work
+          for SA in ${SLOTS//,/ }; do
+            export SCHEDULE_AT=$SA
+            rm -rf work/out work/brief.json
+            (cd work && python3 ../pipeline/sport/brief.py) || { echo "veille en échec : créneau ignoré"; continue; }
+            grep -q '"status": *"ok"' work/brief.json || { echo "Aucun sujet vérifié pour ce créneau : rien à publier."; continue; }
+            (cd work && python3 ../pipeline/sport/build_short.py) || { echo "montage en échec : créneau ignoré"; continue; }
+            D=$(ls -d work/out/*-short 2>/dev/null | tail -1)
+            [ -n "$D" ] && [ -f "$D/video.mp4" ] || { echo "Pas de vidéo."; continue; }
+            if [ -z "$YT_REFRESH_TOKEN" ]; then   # pas de programmation par l'API : on attend l'heure pile (Make publie aussitôt)
+              NOW=$(date +%s); [ "$SA" -gt "$NOW" ] && [ $((SA-NOW)) -lt 5400 ] && sleep $((SA-NOW))
+            fi
+            TAG="sport-$(date +%Y%m%d-%H%M%S)"
+            gh release create "$TAG" "$D/video.mp4" "$D/cover.jpg" "$D/meta.json" --title "$TAG" --notes "Short sport automatique"
+            B="https://github.com/${{ github.repository }}/releases/download/$TAG"
+            YT=false; python3 publish.py "$D" && YT=true || echo "YouTube direct non publié"
+            FB=false; python3 publish_meta.py "$D" fb "$B/video.mp4" && FB=true || echo "Facebook direct non publié"
+            if { [ "$YT" = false ] || [ "$FB" = false ]; } && [ -n "$HOOK" ]; then
+              [ "$FB" = true ] && FULL=false || FULL=true
+              jq -n --argjson full "$FULL" --argjson skip "$YT" --arg v "$B/video.mp4" --arg c "$B/cover.jpg" --slurpfile m "$D/meta.json" \
+                '{full:$full, ig_metricool:true, skip_youtube:$skip, mode:"short", video_url:$v, cover_url:$c, title:$m[0].title, description:$m[0].description, tags:$m[0].tags, fb_text:($m[0].description[0:2000]), ig_text:"", pinned_comment:$m[0].pinned_comment}' \
+                | curl -sS -X POST -H "Content-Type: application/json" -d @- "$HOOK"
+            fi
+            git add sport_history.json used_images.json 2>/dev/null || true
+            git commit -m "Journal Short sport" || true
+            git pull --rebase -q || true; git push || true
+          done

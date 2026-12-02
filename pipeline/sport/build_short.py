@@ -60,8 +60,8 @@ def resserrer(words, pause=0.20):
 
 words = resserrer(words)
 TOTAL = words[-1][2] + 1.4
-if not 15 <= TOTAL <= 26:
-    print(f"durée {TOTAL:.1f}s hors 15–26 s : abandon"); json.dump({"status": "skip"}, open("brief.json", "w")); sys.exit(0)
+if not 16 <= TOTAL <= 26:
+    print(f"durée {TOTAL:.1f}s hors 16–26 s : abandon"); json.dump({"status": "skip"}, open("brief.json", "w")); sys.exit(0)
 NS = int(math.ceil(TOTAL / 1.5))
 
 # 2) images neuves (lieux/objets, jamais de personnes), dédoublonnées
