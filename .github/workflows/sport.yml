@@ -3,10 +3,10 @@ name: Short sport (veille -> vidéo -> publication programmée 6h / 6h15 / 6h30 
 # Les crons sont donnés pour l'heure d'hiver ET d'été ; l'étape « Porte » ne laisse passer que le bon.
 on:
   schedule:
-    - cron: "58 5,9,13 * * *"   # 6h58 / 10h58 / 14h58 en hiver (UTC+1)
-    - cron: "58 4,8,12 * * *"   # 6h58 / 10h58 / 14h58 en été (UTC+2)
-    - cron: "0 3 * * *"          # 4h00 en hiver : prépare les 3 Shorts de 6h, 6h15, 6h30
-    - cron: "0 2 * * *"          # 4h00 en été
+    - cron: "30 4 * * *"       # 5h30 en hiver : prépare les 3 Shorts de 6h, 6h15, 6h30
+    - cron: "30 3 * * *"       # 5h30 en été
+    - cron: "50 6,10,14 * * *" # 7h50 / 11h50 / 15h50 en hiver : Shorts de 8h, 12h, 16h
+    - cron: "50 5,9,13 * * *"  # 7h50 / 11h50 / 15h50 en été
   workflow_dispatch:
     inputs:
       forcer:
@@ -20,7 +20,7 @@ concurrency: sport
 jobs:
   short:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -32,20 +32,19 @@ jobs:
           python3 - <<'EOF' >> "$GITHUB_OUTPUT"
           import datetime as dt, os, zoneinfo
           p = zoneinfo.ZoneInfo("Europe/Paris"); n = dt.datetime.now(p)
-          cibles = {4: "de 21h hier à 4h", 7: "de 16h hier à 7h", 11: "de 8h à 11h", 15: "de 12h à 15h"}
+          # minute du jour -> (fenêtre de veille, heures de publication)
+          cibles = {330: ("de 21h hier à 5h30", [(6, 0), (6, 15), (6, 30)]), 470: ("de 16h hier à 7h30", [(8, 0)]),
+                    710: ("de 8h à 11h30", [(12, 0)]), 950: ("de 12h à 15h30", [(16, 0)])}
           m = n.hour * 60 + n.minute
-          h = min(cibles, key=lambda c: abs(c * 60 - m))
-          ok = abs(h * 60 - m) <= 50
+          h = min(cibles, key=lambda c: abs(c - m))
+          ok = abs(h - m) <= 40
           forcer = os.environ.get("FORCER") == "true"
-          if h == 4 and not forcer:
-              base = n.replace(hour=6, minute=0, second=0, microsecond=0)
-              slots = [base + dt.timedelta(minutes=k) for k in (0, 15, 30)]
+          if forcer:
+              slots = [n + dt.timedelta(minutes=20)]
           else:
-              pub = n.replace(hour=h + 1, minute=0, second=0, microsecond=0)
-              if forcer or pub <= n + dt.timedelta(minutes=15): pub = n + dt.timedelta(minutes=20)
-              slots = [pub]
+              slots = [n.replace(hour=a_, minute=b_, second=0, microsecond=0) for a_, b_ in cibles[h][1]]
           print("go=" + ("true" if ok or forcer else "false"))
-          print("fenetre=" + ("de 16h hier à maintenant" if forcer else cibles[h]))
+          print("fenetre=" + ("de 16h hier à maintenant" if forcer else cibles[h][0]))
           print("slots=" + ",".join(str(int(x.timestamp())) for x in slots))
           EOF
           cat "$GITHUB_OUTPUT"
@@ -76,6 +75,9 @@ jobs:
             (cd work && python3 ../pipeline/sport/build_short.py) || { echo "montage en échec : créneau ignoré"; continue; }
             D=$(ls -d work/out/*-short 2>/dev/null | tail -1)
             [ -n "$D" ] && [ -f "$D/video.mp4" ] || { echo "Pas de vidéo."; continue; }
+            if [ -z "$YT_REFRESH_TOKEN" ]; then   # pas de programmation par l'API : on attend l'heure pile (Make publie aussitôt)
+              NOW=$(date +%s); [ "$SA" -gt "$NOW" ] && [ $((SA-NOW)) -lt 5400 ] && sleep $((SA-NOW))
+            fi
             TAG="sport-$(date +%Y%m%d-%H%M%S)"
             gh release create "$TAG" "$D/video.mp4" "$D/cover.jpg" "$D/meta.json" --title "$TAG" --notes "Short sport automatique"
             B="https://github.com/${{ github.repository }}/releases/download/$TAG"
