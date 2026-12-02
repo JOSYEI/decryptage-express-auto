@@ -189,15 +189,23 @@ if len(srcs) < 2:
 if any(re.sub(r"\W", "", (b["sujet"] or "")).lower() in re.sub(r"\W", "", h.get("sujet", "")).lower() for h in hist[-60:] if h.get("sujet")):
     skip("sujet déjà traité")
 
-# Seconde vérification indépendante
+# Seconde vérification : on ne garde QUE les faits écrits par au moins 2 médias différents, puis on réécrit la voix avec eux seuls
 P2 = f"""Tu es vérificateur. Articles de référence : {DOC}
-Vérifie chaque affirmation ci-dessous UNIQUEMENT d'après ces articles. Sujet : {b['sujet']}. Faits : {json.dumps(b['faits'], ensure_ascii=False)}.
-Voix off : {b['voix']}
-Réponds UNIQUEMENT en JSON : {{"tous_confirmes":true|false,"problemes":["..."]}}. Mets false si UN SEUL fait, chiffre, score ou citation n'est pas confirmé par au moins deux articles de médias différents, ou si la voix off dit plus que les faits."""
-t2 = llm(P2)
-v = jparse(t2) or {}
-if v.get("tous_confirmes") is not True:
-    skip("vérification non concluante : " + "; ".join(v.get("problemes", [])[:3]))
+Sujet : {b['sujet']}. Faits proposés : {json.dumps(b['faits'], ensure_ascii=False)}.
+Pour chaque fait, garde-le UNIQUEMENT s'il est écrit (même sens, mêmes chiffres) dans les articles d'au moins DEUX médias différents.
+Réponds UNIQUEMENT en JSON : {{"faits_confirmes":["fait reformulé fidèlement",...]}}"""
+v = jparse(llm(P2)) or {}
+fc = [f for f in (v.get("faits_confirmes") or []) if isinstance(f, str)]
+if len(fc) < 3:
+    skip(f"seulement {len(fc)} faits confirmés par 2 médias")
+P3 = f"""Réécris la voix off d'un Short « Décryptage Express » en utilisant UNIQUEMENT ces faits confirmés : {json.dumps(fc, ensure_ascii=False)}.
+Sujet : {b['sujet']}. Contraintes : français, tutoiement, 58 à 70 mots, 6 à 8 phrases courtes, accroche forte en premier, « selon » ou « affirme » pour toute déclaration,
+aucun chiffre ni détail hors des faits, finit par une question adaptée puis EXACTEMENT « Dis-le en commentaire et abonne-toi ! ».
+Réponds UNIQUEMENT en JSON : {{"voix":"...","chips":["une étiquette MAJUSCULES de 22 caractères max par phrase, dans l'ordre"]}}"""
+r = jparse(llm(P3)) or {}
+if not r.get("voix") or not 50 <= len(r["voix"].split()) <= 80 or not r["voix"].strip().endswith("abonne-toi !"):
+    skip("réécriture de la voix invalide")
+b["voix"], b["chips"], b["faits"] = r["voix"], r.get("chips") or b.get("chips") or [], fc
 
 n = len([s for s in re.split(r"(?<=[.!?])\s+", b["voix"].strip()) if s])
 b["chips"] = (b.get("chips") or [])[:n]
