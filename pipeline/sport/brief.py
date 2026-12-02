@@ -59,6 +59,9 @@ def mots(t):
     return {w for w in re.findall(r"[a-zàâçéèêëîïôûùüÿ0-9]{4,}", t.lower()) if w not in STOP}
 
 
+POOL = []
+
+
 def veille():
     items = []
     for u in FEEDS:
@@ -73,7 +76,7 @@ def veille():
             src = (it.findtext("source") or "").strip() or urllib.parse.urlparse(u).netloc.replace("www.", "")
             t = re.sub(r"\s+[-–|]\s+[^-–|]{2,40}$", "", t)
             if t:
-                items.append({"media": src, "titre": t, "extrait": d, "date": it.findtext("pubDate") or ""})
+                items.append({"media": src, "titre": t, "extrait": d, "date": it.findtext("pubDate") or "", "lien": (it.findtext("link") or "").strip()})
     tend = set()
     try:
         for it in lire(TENDANCES).iter("item"):
@@ -99,6 +102,8 @@ def veille():
             x["_s"] += 6
     unique = [x for x in unique if x["_n"] >= 1]
     unique.sort(key=lambda x: -x["_s"])
+    global POOL
+    POOL = unique
     out, garde = [], []
     for x in unique:
         if sum(len(x["_m"] & g) >= 3 for g in garde) >= 3:
@@ -155,71 +160,113 @@ def jparse(t):
 
 
 KEY = "x"
-if not KEY:
-    skip("GITHUB_TOKEN absent")
 hist = json.load(open(HIST)) if os.path.exists(HIST) else []
-deja = "; ".join(h.get("sujet", "") for h in hist[-40:])
+deja = [h.get("sujet", "") for h in hist[-60:] if h.get("sujet")]
 ITEMS = veille()
 if len(ITEMS) < 3:
     skip("veille RSS vide")
-DOC = json.dumps(ITEMS, ensure_ascii=False)
-P1 = f"""Nous sommes le {now.strftime('%d/%m/%Y à %Hh%M')} (heure de Paris). Tu es rédacteur pour « Décryptage Express », média français
-de polémiques du sport français (tous sports, football, rugby, judo, tennis, cyclisme, etc.).
-1) Voici les articles trouvés par la veille ({FEN}) :\n{DOC}\nChoisis la polémique, déclaration, affaire, décision ou tension la plus forte concernant le sport français (sportifs, clubs, instances françaises, ou événement qui touche la France). Tu DOIS choisir le meilleur sujet disponible dès qu'il est repris par au moins deux médias ; ne réponds skip que si vraiment aucun sujet n'est repris par deux médias. Évite : {deja or 'aucun sujet déjà traité'}.
-2) Choisis LE sujet le plus recherché dont les faits sont CERTAINS : le sujet doit apparaître chez AU MOINS DEUX médias différents dans la liste ci-dessus ; n'utilise QUE des faits écrits dans ces articles. Jamais de score, chiffre ou citation absent des articles, rien d'inventé. Si aucun sujet ne convient, réponds {{"status":"skip","why":"..."}}.
-3) Réponds UNIQUEMENT par un objet JSON :
-{{"status":"ok","sujet":"titre court du sujet","faits":["fait 1 vérifié","fait 2",...],"sources":["média 1","média 2"],
- "voix":"voix off en français, 58 à 70 mots, 6 à 8 phrases courtes, tutoiement, commence par l'accroche la plus forte, utilise « selon » ou « affirme » pour les déclarations, finit par une question adaptée puis EXACTEMENT « Dis-le en commentaire et abonne-toi ! »",
- "chips":["étiquette 1 (max 22 caractères, MAJUSCULES)","étiquette 2",...],
- "pages_wikipedia":["Page_de_lieu_ou_objet_1","...(8 à 14 pages anglaises ou françaises de LIEUX, stades, villes, salles, trophées, objets liés au sujet — JAMAIS de page de personne)"],
+
+
+def vrai_lien(u):
+    if "bing.com/news/apiclick" in u:
+        q = urllib.parse.parse_qs(urllib.parse.urlparse(u).query).get("url")
+        return q[0] if q else ""
+    if "news.google.com" in u:
+        return ""
+    return u
+
+
+def texte_article(u):
+    """Texte réel de l'article : méta-description + premiers paragraphes."""
+    try:  # identification honnête ; si un site refuse l'accès, on n'insiste pas
+        req = urllib.request.Request(u, headers={"User-Agent": "DecryptageExpressBot/1.0 (+https://decryptageexpress.com)", "Accept-Language": "fr-FR,fr;q=0.9"})
+        h = urllib.request.urlopen(req, timeout=25).read(900000).decode("utf-8", "ignore")
+    except Exception:
+        return ""
+    import html as H
+    meta = re.search(r'<meta[^>]+(?:property="og:description"|name="description")[^>]+content="([^"]+)"', h)
+    ps = [re.sub(r"<[^>]+>", " ", p) for p in re.findall(r"<p[^>]*>(.*?)</p>", h, re.S)]
+    ps = [re.sub(r"\s+", " ", H.unescape(p)).strip() for p in ps]
+    ps = [p for p in ps if len(p) > 60 and not re.search(r"cookie|abonn|newsletter|connexion|publicité", p.lower())]
+    return ((H.unescape(meta.group(1)) + " ") if meta else "") + " ".join(ps[:8])[:2200]
+
+
+DEJA_LABEL = "; ".join(deja)
+exclus = []
+last = "aucun sujet"
+for tentative in range(3):
+    DOC = json.dumps(ITEMS, ensure_ascii=False)
+    P1 = f"""Nous sommes le {now.strftime('%d/%m/%Y à %Hh%M')} (heure de Paris). Tu es rédacteur pour « Décryptage Express », média français de polémiques du sport français.
+Articles trouvés par la veille ({FEN}) :\n{DOC}
+Choisis la polémique, déclaration, affaire ou décision la plus forte concernant le sport français (sportifs, clubs, instances françaises, ou événement qui touche la France), reprise par AU MOINS DEUX médias différents.
+Évite ces sujets déjà traités ou déjà écartés : {DEJA_LABEL}; {'; '.join(exclus) or 'aucun'}.
+Réponds UNIQUEMENT en JSON : {{"status":"ok","sujet":"titre court du sujet","mots_cles":["4 à 6 mots distinctifs du sujet (noms propres, club) tels qu'ils apparaissent dans les titres"]}} ou {{"status":"skip","why":"..."}}."""
+    b0 = None
+    for _ in range(3):
+        b0 = jparse(llm(P1))
+        if b0:
+            break
+    if not b0 or b0.get("status") != "ok":
+        last = (b0 or {}).get("why") or "pas de sujet exploitable"; break
+    sujet = b0["sujet"]
+    ref = mots(sujet + " " + " ".join(b0.get("mots_cles") or []))
+    lies = [x for x in POOL if len(x["_m"] & ref) >= 2]
+    medias = sorted({x["media"] for x in lies})
+    print(f"sujet : {sujet} | médias : {medias}")
+    if len(medias) < 2:
+        exclus.append(sujet); last = f"moins de 2 médias ({len(medias)})"; continue
+    textes, vus = [], set()
+    for x in lies:
+        if x["media"] in vus:
+            continue
+        u = vrai_lien(x.get("lien", ""))
+        t = texte_article(u) if u else ""
+        if len(t) > 200:
+            vus.add(x["media"]); textes.append({"media": x["media"], "titre": x["titre"], "texte": t})
+        if len(textes) >= 5:
+            break
+    if not textes:
+        textes = [{"media": x["media"], "titre": x["titre"], "texte": x["extrait"]} for x in lies[:6]]
+    print("articles lus :", [(t["media"], len(t["texte"])) for t in textes])
+    SRC = json.dumps(textes, ensure_ascii=False)
+    P2 = f"""Tu es journaliste vérificateur et rédacteur pour « Décryptage Express » (Short de 20 secondes). Sujet : {sujet}.
+Voici le contenu réel des articles : {SRC}
+Étape 1 : liste les FAITS PRÉCIS (qui, quoi, quand, chiffres, citations attribuées, décisions, enjeux) écrits dans AU MOINS DEUX articles de médias différents. Il en faut au moins 4 qui apportent une vraie information. Si les articles sont trop vagues pour cela, réponds {{"status":"skip","why":"trop vague"}}.
+Étape 2 : écris la voix off de 56 à 64 mots (jamais plus de 66), tutoiement, phrases courtes, avec CETTE structure :
+ 1) accroche forte avec l'information centrale ; 2) deux ou trois faits précis (noms, chiffres, dates, citations attribuées avec « selon » ou « affirme ») ; 3) LE DÉCRYPTAGE : une ou deux phrases qui expliquent l'enjeu, ce que ça change ou ce qui peut se passer ensuite, uniquement déduit des articles ; 4) une question qui divise ; 5) EXACTEMENT « Dis-le en commentaire et abonne-toi ! ».
+Aucun fait, chiffre ou nom absent des articles. Pas de phrase creuse ni de remplissage.
+Étape 3 : métadonnées. Réponds UNIQUEMENT en JSON :
+{{"status":"ok","sujet":"{sujet}","faits":["..."],"voix":"...","chips":["une étiquette MAJUSCULES de 22 caractères max par phrase de la voix, dans l'ordre"],
+ "pages_wikipedia":["8 à 14 pages de LIEUX, stades, villes, salles, trophées, objets liés au sujet — JAMAIS de page de personne"],
  "titre":"titre YouTube viral à mots-clés, 60 à 95 caractères, sans point final",
  "description":"description complète : accroche, résumé en 3 puces, appel à commenter, présentation de la chaîne, decryptageexpress.com, 8 à 10 hashtags dont #DécryptageExpress",
- "tags":"15 à 18 tags nichés séparés par des virgules, 400 caractères maximum au total",
+ "tags":"15 à 18 tags nichés séparés par des virgules, 400 caractères maximum",
  "commentaire_epingle":"question engageante courte + invitation à s'abonner",
- "couverture":["MOT 1","MOT 2","MOT 3 !"],"couverture_sous_titre":"sous-titre court en majuscules",
- "page_couverture":"une des pages_wikipedia"}}
-« chips » : autant d'étiquettes que de phrases de « voix » (une par phrase, dans l'ordre)."""
-
-b = None
-for _ in range(3):
-    txt = llm(P1)
-    b = jparse(txt)
-    if b:
-        break
-if not b or b.get("status") != "ok":
-    print("RÉPONSE BRUTE :", txt[:700].replace("\n", " "))
-    skip((b or {}).get("why") or "pas de sujet exploitable")
-ref = mots(b.get("sujet", "") + " " + " ".join(b.get("faits") or []))
-srcs = {x["media"] for x in ITEMS if len(mots(x["titre"]) & ref) >= 2}
-print("médias qui recoupent le sujet :", sorted(srcs))
-if len(srcs) < 2:
-    skip(f"moins de 2 médias distincts confirmés ({len(srcs)})")
-if any(re.sub(r"\W", "", (b["sujet"] or "")).lower() in re.sub(r"\W", "", h.get("sujet", "")).lower() for h in hist[-60:] if h.get("sujet")):
-    skip("sujet déjà traité")
-
-# Seconde vérification : on ne garde QUE les faits écrits par au moins 2 médias différents, puis on réécrit la voix avec eux seuls
-fc = [f for f in (b.get("faits") or []) if isinstance(f, str)]
-if len(fc) < 2:
-    skip("faits insuffisants")
-P3 = f"""Réécris la voix off d'un Short « Décryptage Express » en utilisant UNIQUEMENT ces faits confirmés : {json.dumps(fc, ensure_ascii=False)}.
-Sujet : {b['sujet']}. Contraintes : français, tutoiement, 45 à 65 mots, 5 à 7 phrases courtes, accroche forte en premier, « selon » ou « affirme » pour toute déclaration, tu peux écrire « selon plusieurs médias »,
-aucun chiffre ni détail hors des faits (pas de remplissage inventé : reformule, contextualise le sujet, pose la question), finit par une question adaptée puis EXACTEMENT « Dis-le en commentaire et abonne-toi ! ».
-Réponds UNIQUEMENT en JSON : {{"voix":"...","chips":["une étiquette MAJUSCULES de 22 caractères max par phrase, dans l'ordre"]}}"""
-r = jparse(llm(P3)) or {}
-if not r.get("voix") or not 38 <= len(r["voix"].split()) <= 80 or not r["voix"].strip().endswith("abonne-toi !"):
-    skip("réécriture de la voix invalide")
-# Garde-fou anti-invention : chaque chiffre et chaque nom propre de la voix doit figurer dans les articles de la veille
-corpus = re.sub(r"\s+", " ", DOC.lower().replace("’", "'")) + " franceinfo rmc sport lequipe l'équipe le monde le parisien eurosport ouest-france yahoo"
-sans_tete = re.sub(r"(^|[.!?]\s+)\S+", r"\1", r["voix"])
-toks = re.findall(r"\d+|[A-ZÀ-Ý][\wà-ÿ'’-]{3,}", sans_tete)
-toks = [p for w in toks for p in re.split(r"['’-]", w) if len(p) >= 4 or p.isdigit()]
-suspects = [w for w in toks if w.lower() not in corpus and w not in ("Décryptage", "Express")]
-if suspects:
-    skip("éléments absents des articles : " + ", ".join(suspects[:6]))
-b["voix"], b["chips"], b["faits"] = r["voix"], r.get("chips") or b.get("chips") or [], fc
-
-n = len([s for s in re.split(r"(?<=[.!?])\s+", b["voix"].strip()) if s])
-b["chips"] = (b.get("chips") or [])[:n]
-b["sources_verif"] = sorted(srcs)
-json.dump(b, open("brief.json", "w"), ensure_ascii=False, indent=1)
-print("OK:", b["sujet"])
+ "couverture":["MOT 1","MOT 2","MOT 3 !"],"couverture_sous_titre":"sous-titre court en majuscules","page_couverture":"une des pages_wikipedia"}}"""
+    b = None
+    for _ in range(3):
+        b = jparse(llm(P2))
+        if b:
+            break
+    if not b or b.get("status") != "ok":
+        exclus.append(sujet); last = (b or {}).get("why") or "réponse invalide"; print("écarté :", last); continue
+    v = (b.get("voix") or "").strip()
+    nb = len(v.split())
+    if not 50 <= nb <= 68 or not v.endswith("abonne-toi !") or len(b.get("faits") or []) < 4:
+        exclus.append(sujet); last = f"voix invalide ({nb} mots, {len(b.get('faits') or [])} faits)"; print("écarté :", last); continue
+    corpus = re.sub(r"\s+", " ", (SRC + DOC).lower().replace("’", "'")) + " franceinfo rmc sport lequipe l'équipe le monde le parisien eurosport ouest-france yahoo"
+    sans_tete = re.sub(r"(^|[.!?]\s+)\S+", r"\1", v)
+    toks = re.findall(r"\d+|[A-ZÀ-Ý][\wà-ÿ'’-]{3,}", sans_tete)
+    toks = [p for w in toks for p in re.split(r"['’-]", w) if len(p) >= 4 or p.isdigit()]
+    suspects = [w for w in toks if w.lower() not in corpus and w not in ("Décryptage", "Express")]
+    if suspects:
+        exclus.append(sujet); last = "éléments absents des articles : " + ", ".join(suspects[:6]); print("écarté :", last); continue
+    if any(re.sub(r"\W", "", sujet).lower() in re.sub(r"\W", "", d).lower() for d in deja):
+        exclus.append(sujet); last = "déjà traité"; continue
+    n = len([x for x in re.split(r"(?<=[.!?])\s+", v) if x])
+    b["chips"] = (b.get("chips") or [])[:n]
+    b["sources_verif"] = [t["media"] for t in textes]
+    json.dump(b, open("brief.json", "w"), ensure_ascii=False, indent=1)
+    print("OK:", b["sujet"], "|", nb, "mots |", len(b["faits"]), "faits")
+    sys.exit(0)
+skip(last)
