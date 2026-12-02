@@ -13,6 +13,7 @@ on:
         default: false
 permissions:
   contents: write
+  models: read
 concurrency: sport
 jobs:
   short:
@@ -44,12 +45,12 @@ jobs:
       - name: Outils
         if: steps.porte.outputs.go == 'true'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && pip install pillow edge-tts numpy
-      - name: Veille et rédaction (Gemini)
+      - name: Veille RSS et rédaction (DeepSeek via GitHub Models)
         if: steps.porte.outputs.go == 'true'
         env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           FENETRE: ${{ steps.porte.outputs.fenetre }}
-        run: mkdir -p work && cd work && python3 ../pipeline/sport/gemini_brief.py
+        run: mkdir -p work && cd work && python3 ../pipeline/sport/brief.py
       - name: Vidéo
         if: steps.porte.outputs.go == 'true'
         run: cd work && python3 ../pipeline/sport/build_short.py
