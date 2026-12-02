@@ -204,14 +204,14 @@ Pour chaque fait, garde-le UNIQUEMENT s'il est écrit (même sens, mêmes chiffr
 Réponds UNIQUEMENT en JSON : {{"faits_confirmes":["fait reformulé fidèlement",...]}}"""
 v = jparse(llm(P2)) or {}
 fc = [f for f in (v.get("faits_confirmes") or []) if isinstance(f, str)]
-if len(fc) < 3:
+if len(fc) < 2:
     skip(f"seulement {len(fc)} faits confirmés par 2 médias")
 P3 = f"""Réécris la voix off d'un Short « Décryptage Express » en utilisant UNIQUEMENT ces faits confirmés : {json.dumps(fc, ensure_ascii=False)}.
-Sujet : {b['sujet']}. Contraintes : français, tutoiement, 58 à 70 mots, 6 à 8 phrases courtes, accroche forte en premier, « selon » ou « affirme » pour toute déclaration,
-aucun chiffre ni détail hors des faits, finit par une question adaptée puis EXACTEMENT « Dis-le en commentaire et abonne-toi ! ».
+Sujet : {b['sujet']}. Contraintes : français, tutoiement, 45 à 65 mots, 5 à 7 phrases courtes, accroche forte en premier, « selon » ou « affirme » pour toute déclaration, tu peux écrire « selon plusieurs médias »,
+aucun chiffre ni détail hors des faits (pas de remplissage inventé : reformule, contextualise le sujet, pose la question), finit par une question adaptée puis EXACTEMENT « Dis-le en commentaire et abonne-toi ! ».
 Réponds UNIQUEMENT en JSON : {{"voix":"...","chips":["une étiquette MAJUSCULES de 22 caractères max par phrase, dans l'ordre"]}}"""
 r = jparse(llm(P3)) or {}
-if not r.get("voix") or not 50 <= len(r["voix"].split()) <= 80 or not r["voix"].strip().endswith("abonne-toi !"):
+if not r.get("voix") or not 38 <= len(r["voix"].split()) <= 80 or not r["voix"].strip().endswith("abonne-toi !"):
     skip("réécriture de la voix invalide")
 b["voix"], b["chips"], b["faits"] = r["voix"], r.get("chips") or b.get("chips") or [], fc
 
