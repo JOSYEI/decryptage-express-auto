@@ -37,6 +37,10 @@ FEEDS = [
     "https://www.lefigaro.fr/rss/figaro_sport.xml",
     "https://www.liberation.fr/arc/outboundfeeds/rss-all/category/sports/?outputType=xml",
     "https://rmcsport.bfmtv.com/rss/football/",
+    "https://news.google.com/rss/search?q=XV+de+France+polémique+OR+clash+OR+dénonce+when:1d&hl=fr&gl=FR&ceid=FR:fr",
+    "https://news.google.com/rss/search?q=rugby+Ramos+OR+Dupont+OR+Marchand+OR+Etzebeth+OR+Bielle-Biarrey+when:1d&hl=fr&gl=FR&ceid=FR:fr",
+    "https://news.google.com/rss/search?q=World+Rugby+OR+Six+Nations+OR+Springboks+polémique+when:1d&hl=fr&gl=FR&ceid=FR:fr",
+    "https://www.bing.com/news/search?q=XV+de+France+polémique&format=rss&setlang=fr",
 ]
 TENDANCES = "https://trends.google.fr/trending/rss?geo=FR"
 
@@ -115,6 +119,17 @@ def veille():
     for x in unique:
         if any(f in (x["titre"] + " ").lower() for f in FR):
             x["_s"] += 6
+    # Analyse des vues (déc. 2026) : XV de France + stars en conflit + citation choc = le meilleur format
+    RUG = ("xv de france", "bleus", "rugby", "top 14", "world rugby", "dupont", "ramos", "etzebeth", "bielle-biarrey", "lartot", "marchand", "alldritt", "jalibert", "ntamack", "galthié", "springboks", "all blacks", "six nations", "barrett", "mauvaka", "penaud")
+    CONF = ("clash", "accroch", "dénonce", "vaste blague", "scandale", "réplique", "tacle", "attaque", "critique", "colère", "injust", "polémique", "tension")
+    for x in unique:
+        tl = (x["titre"] + " " + x["extrait"]).lower()
+        if any(r in tl for r in RUG):
+            x["_s"] += 8
+            if any(c in tl for c in CONF):
+                x["_s"] += 4
+        if "«" in x["titre"] or "\"" in x["titre"]:
+            x["_s"] += 2  # une citation dans le titre = matière à citation choc
     unique = [x for x in unique if x["_n"] >= 1]
     unique.sort(key=lambda x: -x["_s"])
     global POOL
@@ -247,8 +262,8 @@ Réponds UNIQUEMENT en JSON : {{"status":"ok","sujet":"titre court du sujet","mo
     P2 = f"""Tu es journaliste vérificateur et rédacteur pour « Décryptage Express » (Short de 20 secondes). Sujet : {sujet}.
 Voici le contenu réel des articles : {SRC}
 Étape 1 : liste les FAITS PRÉCIS (qui, quoi, quand, chiffres, citations attribuées, décisions, enjeux) écrits dans AU MOINS DEUX articles de médias différents. Il en faut au moins 4 qui apportent une vraie information. Si les articles sont trop vagues pour cela, réponds {{"status":"skip","why":"trop vague"}}.
-Étape 2 : écris la voix off de 56 à 64 mots (jamais plus de 66), tutoiement, phrases courtes, avec CETTE structure :
- 1) accroche forte avec l'information centrale ; 2) deux ou trois faits précis (noms, chiffres, dates, citations attribuées avec « selon » ou « affirme ») ; 3) LE DÉCRYPTAGE : une ou deux phrases qui expliquent l'enjeu, ce que ça change ou ce qui peut se passer ensuite, uniquement déduit des articles ; 4) une question qui divise ; 5) EXACTEMENT « Dis-le en commentaire et abonne-toi ! ».
+Étape 2 : écris la voix off de 50 à 58 mots (jamais plus de 60), tutoiement, phrases courtes, avec CETTE structure :
+ 1) accroche forte avec l'information centrale ; 2) deux ou trois faits précis (noms, chiffres, dates) dont, quand les articles en contiennent une, UNE CITATION CHOC entre guillemets attribuée à son auteur (« selon », « affirme », « dénonce ») ; 3) LE DÉCRYPTAGE : une ou deux phrases qui expliquent l'enjeu, ce que ça change ou ce qui peut se passer ensuite, uniquement déduit des articles ; 4) une question courte qui OPPOSE DEUX CAMPS, de préférence sous une de ces formes : « Scandale ou choix justifié ? », « Qui a raison ? », « Injustice ou mérité ? » (adapte les deux termes au sujet) ; 5) EXACTEMENT « Dis-le en commentaire et abonne-toi ! ».
 Aucun fait, chiffre ou nom absent des articles. Pas de phrase creuse ni de remplissage.
 Étape 3 : métadonnées. Réponds UNIQUEMENT en JSON :
 {{"status":"ok","sujet":"{sujet}","faits":["..."],"voix":"...","chips":["une étiquette MAJUSCULES de 22 caractères max par phrase de la voix, dans l'ordre"],
@@ -256,7 +271,7 @@ Aucun fait, chiffre ou nom absent des articles. Pas de phrase creuse ni de rempl
  "titre":"titre YouTube viral à mots-clés, 60 à 95 caractères, sans point final",
  "description":"description complète : accroche, résumé en 3 puces, appel à commenter, présentation de la chaîne, decryptageexpress.com, 8 à 10 hashtags dont #DécryptageExpress",
  "tags":"15 à 18 tags nichés séparés par des virgules, 400 caractères maximum",
- "commentaire_epingle":"question engageante courte + invitation à s'abonner",
+ "commentaire_epingle":"la même question à deux camps + invitation à s'abonner",
  "couverture":["MOT 1","MOT 2","MOT 3 !"],"couverture_sous_titre":"sous-titre court en majuscules","page_couverture":"une des pages_wikipedia"}}"""
     b = None
     for _ in range(3):
@@ -268,9 +283,9 @@ Aucun fait, chiffre ou nom absent des articles. Pas de phrase creuse ni de rempl
     v = (b.get("voix") or "").strip()
     nb = len(v.split())
     for _ in range(2):  # trop long pour un Short de 26 s : le modèle condense en gardant l'essentiel
-        if nb <= 66:
+        if nb <= 60:
             break
-        P4 = f"""Condense cette voix off de Short à 58-64 mots MAXIMUM (elle en compte {nb}). Garde : l'accroche, les 2 faits les plus forts avec leurs chiffres et noms, UNE phrase de décryptage (enjeu), la question, et finis EXACTEMENT par « Dis-le en commentaire et abonne-toi ! ». N'ajoute aucun fait nouveau.
+        P4 = f"""Condense cette voix off de Short à 50-58 mots MAXIMUM (elle en compte {nb}). Garde : l'accroche, les 2 faits les plus forts avec leurs chiffres et noms, UNE phrase de décryptage (enjeu), la question, et finis EXACTEMENT par « Dis-le en commentaire et abonne-toi ! ». N'ajoute aucun fait nouveau.
 Voix : {v}
 Réponds UNIQUEMENT en JSON : {{"voix":"...","chips":["une étiquette MAJUSCULES de 22 caractères max par phrase, dans l'ordre"]}}"""
         r2 = jparse(llm(P4)) or {}
