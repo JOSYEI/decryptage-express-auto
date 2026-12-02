@@ -107,25 +107,30 @@ def veille():
 
 
 def llm(prompt):
-    body = {"messages": [{"role": "user", "content": prompt}], "temperature": 0.4, "max_tokens": 3500}
-    for m in MODELS:
-        body["model"] = m
+    cibles = [("https://models.github.ai/inference/chat/completions", "deepseek/DeepSeek-V3-0324"),
+              ("https://models.github.ai/inference/chat/completions", "meta/Llama-3.3-70B-Instruct"),
+              ("https://models.inference.ai.azure.com/chat/completions", "DeepSeek-V3-0324"),
+              ("https://models.inference.ai.azure.com/chat/completions", "Meta-Llama-3.1-405B-Instruct")]
+    for url, m in cibles:
+        body = {"model": m, "messages": [{"role": "user", "content": prompt}], "temperature": 0.4, "max_tokens": 3500}
         for attempt in range(3):
             try:
-                req = urllib.request.Request("https://models.github.ai/inference/chat/completions", json.dumps(body).encode(),
+                req = urllib.request.Request(url, json.dumps(body).encode(),
                                              {"Content-Type": "application/json", "Authorization": f"Bearer {KEY}",
-                                              "Accept": "application/vnd.github+json"})
+                                              "X-GitHub-Api-Version": "2022-11-28"})
                 with urllib.request.urlopen(req, timeout=180) as r:
-                    raw = r.read()
+                    raw = r.read(); hd = dict(r.headers)
                 try:
                     return json.loads(raw)["choices"][0]["message"]["content"]
                 except Exception:
-                    print("réponse inattendue", m, raw[:300]); break
+                    print("réponse inattendue", url[8:30], m, r.status, raw[:200], {k: hd[k] for k in list(hd)[:8]}); break
             except urllib.error.HTTPError as e:
-                print("LLM", m, e.code, e.read()[:300])
+                print("LLM", url[8:30], m, e.code, e.read()[:300])
                 if e.code == 429 and attempt < 2:
                     time.sleep(30 * (attempt + 1)); continue
                 break
+            except Exception as e:
+                print("LLM erreur", url[8:30], m, e); break
     skip("modèle indisponible")
 
 
