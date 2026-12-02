@@ -176,9 +176,9 @@ b = jparse(txt)
 if not b or b.get("status") != "ok":
     print("RÉPONSE BRUTE :", txt[:700].replace("\n", " "))
     skip((b or {}).get("why") or "pas de sujet exploitable")
-srcs = {x for x in (b.get("sources") or []) if x}
-medias = {i["media"].lower() for i in ITEMS}
-srcs = {x for x in srcs if any(x.lower() in m or m in x.lower() for m in medias)}
+ref = mots(b.get("sujet", "") + " " + " ".join(b.get("faits") or []))
+srcs = {x["media"] for x in ITEMS if len(mots(x["titre"]) & ref) >= 2}
+print("médias qui recoupent le sujet :", sorted(srcs))
 if len(srcs) < 2:
     skip(f"moins de 2 médias distincts confirmés ({len(srcs)})")
 if any(re.sub(r"\W", "", (b["sujet"] or "")).lower() in re.sub(r"\W", "", h.get("sujet", "")).lower() for h in hist[-60:] if h.get("sujet")):
