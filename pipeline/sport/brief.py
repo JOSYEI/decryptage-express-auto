@@ -174,6 +174,7 @@ de polémiques du sport français (tous sports, football, rugby, judo, tennis, c
 txt = llm(P1)
 b = jparse(txt)
 if not b or b.get("status") != "ok":
+    print("RÉPONSE BRUTE :", txt[:700].replace("\n", " "))
     skip((b or {}).get("why") or "pas de sujet exploitable")
 srcs = {x for x in (b.get("sources") or []) if x}
 medias = {i["media"].lower() for i in ITEMS}
