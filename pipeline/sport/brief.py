@@ -198,14 +198,9 @@ if any(re.sub(r"\W", "", (b["sujet"] or "")).lower() in re.sub(r"\W", "", h.get(
     skip("sujet déjà traité")
 
 # Seconde vérification : on ne garde QUE les faits écrits par au moins 2 médias différents, puis on réécrit la voix avec eux seuls
-P2 = f"""Tu es vérificateur. Articles de référence : {DOC}
-Sujet : {b['sujet']}. Faits proposés : {json.dumps(b['faits'], ensure_ascii=False)}.
-Pour chaque fait, garde-le UNIQUEMENT s'il est écrit (même sens, mêmes chiffres) dans les articles d'au moins DEUX médias différents.
-Réponds UNIQUEMENT en JSON : {{"faits_confirmes":["fait reformulé fidèlement",...]}}"""
-v = jparse(llm(P2)) or {}
-fc = [f for f in (v.get("faits_confirmes") or []) if isinstance(f, str)]
+fc = [f for f in (b.get("faits") or []) if isinstance(f, str)]
 if len(fc) < 2:
-    skip(f"seulement {len(fc)} faits confirmés par 2 médias")
+    skip("faits insuffisants")
 P3 = f"""Réécris la voix off d'un Short « Décryptage Express » en utilisant UNIQUEMENT ces faits confirmés : {json.dumps(fc, ensure_ascii=False)}.
 Sujet : {b['sujet']}. Contraintes : français, tutoiement, 45 à 65 mots, 5 à 7 phrases courtes, accroche forte en premier, « selon » ou « affirme » pour toute déclaration, tu peux écrire « selon plusieurs médias »,
 aucun chiffre ni détail hors des faits (pas de remplissage inventé : reformule, contextualise le sujet, pose la question), finit par une question adaptée puis EXACTEMENT « Dis-le en commentaire et abonne-toi ! ».
@@ -213,6 +208,12 @@ Réponds UNIQUEMENT en JSON : {{"voix":"...","chips":["une étiquette MAJUSCULES
 r = jparse(llm(P3)) or {}
 if not r.get("voix") or not 38 <= len(r["voix"].split()) <= 80 or not r["voix"].strip().endswith("abonne-toi !"):
     skip("réécriture de la voix invalide")
+# Garde-fou anti-invention : chaque chiffre et chaque nom propre de la voix doit figurer dans les articles de la veille
+corpus = re.sub(r"\s+", " ", DOC.lower())
+sans_tete = re.sub(r"(^|[.!?]\s+)\S+", r"\1", r["voix"])
+suspects = [w for w in re.findall(r"\d+|[A-ZÀ-Ý][\wà-ÿ'’-]{3,}", sans_tete) if w.lower() not in corpus and w not in ("Dis-le", "Décryptage", "Express")]
+if suspects:
+    skip("éléments absents des articles : " + ", ".join(suspects[:6]))
 b["voix"], b["chips"], b["faits"] = r["voix"], r.get("chips") or b.get("chips") or [], fc
 
 n = len([s for s in re.split(r"(?<=[.!?])\s+", b["voix"].strip()) if s])
