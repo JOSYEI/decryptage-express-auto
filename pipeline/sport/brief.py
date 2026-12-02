@@ -143,11 +143,15 @@ def llm(prompt):
 
 
 def jparse(t):
-    m = re.search(r"\{.*\}", t, re.S)
-    try:
-        return json.loads(m.group(0)) if m else None
-    except Exception:
-        return None
+    d = json.JSONDecoder(strict=False)
+    for m in re.finditer(r"\{", t or ""):
+        try:
+            o, _ = d.raw_decode(t[m.start():])
+            if isinstance(o, dict):
+                return o
+        except Exception:
+            continue
+    return None
 
 
 KEY = "x"
@@ -176,8 +180,12 @@ de polémiques du sport français (tous sports, football, rugby, judo, tennis, c
  "page_couverture":"une des pages_wikipedia"}}
 « chips » : autant d'étiquettes que de phrases de « voix » (une par phrase, dans l'ordre)."""
 
-txt = llm(P1)
-b = jparse(txt)
+b = None
+for _ in range(3):
+    txt = llm(P1)
+    b = jparse(txt)
+    if b:
+        break
 if not b or b.get("status") != "ok":
     print("RÉPONSE BRUTE :", txt[:700].replace("\n", " "))
     skip((b or {}).get("why") or "pas de sujet exploitable")
