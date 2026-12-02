@@ -1,0 +1,87 @@
+name: Short sport (veille Gemini -> vidéo -> publication programmée 8h / 12h / 16h)
+# Aucun agent Claude, aucun ordinateur : tout tourne ici. Heures de Paris : veille ~7h -> publication 8h ; ~11h -> 12h ; ~15h -> 16h.
+# Les crons sont donnés pour l'heure d'hiver ET d'été ; l'étape « Porte » ne laisse passer que le bon.
+on:
+  schedule:
+    - cron: "58 5,9,13 * * *"   # 6h58 / 10h58 / 14h58 en hiver (UTC+1)
+    - cron: "58 4,8,12 * * *"   # 6h58 / 10h58 / 14h58 en été (UTC+2)
+  workflow_dispatch:
+    inputs:
+      forcer:
+        description: "Test : ignorer l'heure et publier dans 20 minutes"
+        type: boolean
+        default: false
+permissions:
+  contents: write
+concurrency: sport
+jobs:
+  short:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Porte (heure de Paris)
+        id: porte
+        env: { FORCER: "${{ inputs.forcer }}" }
+        run: |
+          python3 - <<'EOF' >> "$GITHUB_OUTPUT"
+          import datetime as dt, os, zoneinfo
+          p = zoneinfo.ZoneInfo("Europe/Paris"); n = dt.datetime.now(p)
+          cibles = {7: "de 16h hier à 7h", 11: "de 8h à 11h", 15: "de 12h à 15h"}
+          m = n.hour * 60 + n.minute
+          h = min(cibles, key=lambda c: abs(c * 60 - m))
+          ok = abs(h * 60 - m) <= 50
+          forcer = os.environ.get("FORCER") == "true"
+          pub = n.replace(hour=h + 1, minute=0, second=0, microsecond=0)
+          if forcer or pub <= n + dt.timedelta(minutes=15): pub = n + dt.timedelta(minutes=20)
+          print("go=" + ("true" if ok or forcer else "false"))
+          print("fenetre=" + ("de 16h hier à maintenant" if forcer else cibles[h]))
+          print("schedule_at=" + str(int(pub.timestamp())))
+          EOF
+          cat "$GITHUB_OUTPUT"
+      - name: Outils
+        if: steps.porte.outputs.go == 'true'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && pip install pillow edge-tts numpy
+      - name: Veille et rédaction (Gemini)
+        if: steps.porte.outputs.go == 'true'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          FENETRE: ${{ steps.porte.outputs.fenetre }}
+        run: mkdir -p work && cd work && python3 ../pipeline/sport/gemini_brief.py
+      - name: Vidéo
+        if: steps.porte.outputs.go == 'true'
+        run: cd work && python3 ../pipeline/sport/build_short.py
+      - name: Publication programmée (YouTube + Facebook)
+        if: steps.porte.outputs.go == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SCHEDULE_AT: ${{ steps.porte.outputs.schedule_at }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          HOOK: ${{ secrets.MAKE_WEBHOOK_URL }}
+        run: |
+          D=$(ls -d work/out/*-short 2>/dev/null | tail -1)
+          [ -n "$D" ] && [ -f "$D/video.mp4" ] || { echo "Aucune vidéo (aucun sujet vérifié) : rien à publier."; exit 0; }
+          TAG="sport-$(date +%Y%m%d-%H%M)"
+          gh release create "$TAG" "$D/video.mp4" "$D/cover.jpg" "$D/meta.json" --title "$TAG" --notes "Short sport automatique"
+          B="https://github.com/${{ github.repository }}/releases/download/$TAG"
+          YT=false; python3 publish.py "$D" && YT=true || echo "YouTube direct non publié"
+          FB=false; python3 publish_meta.py "$D" fb "$B/video.mp4" && FB=true || echo "Facebook direct non publié"
+          if { [ "$YT" = false ] || [ "$FB" = false ]; } && [ -n "$HOOK" ]; then
+            [ "$FB" = true ] && FULL=false || FULL=true
+            jq -n --argjson full "$FULL" --argjson skip "$YT" --arg v "$B/video.mp4" --arg c "$B/cover.jpg" --slurpfile m "$D/meta.json" \
+              '{full:$full, ig_metricool:true, skip_youtube:$skip, mode:"short", video_url:$v, cover_url:$c, title:$m[0].title, description:$m[0].description, tags:$m[0].tags, fb_text:($m[0].description[0:2000]), ig_text:"", pinned_comment:$m[0].pinned_comment}' \
+              | curl -sS -X POST -H "Content-Type: application/json" -d @- "$HOOK"
+          fi
+      - name: Journal
+        if: steps.porte.outputs.go == 'true'
+        run: |
+          git config user.name "de-auto"; git config user.email "de-auto@users.noreply.github.com"
+          git add sport_history.json used_images.json 2>/dev/null || true
+          git commit -m "Journal Short sport" || true
+          git pull --rebase -q || true; git push || true
