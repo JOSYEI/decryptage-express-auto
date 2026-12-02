@@ -107,31 +107,34 @@ def veille():
 
 
 def llm(prompt):
-    cibles = [("https://models.github.ai/inference/chat/completions", "deepseek/DeepSeek-V3-0324"),
-              ("https://models.github.ai/inference/chat/completions", "meta/Llama-3.3-70B-Instruct"),
-              ("https://models.inference.ai.azure.com/chat/completions", "DeepSeek-V3-0324"),
-              ("https://models.inference.ai.azure.com/chat/completions", "Meta-Llama-3.1-405B-Instruct")]
-    for url, m in cibles:
+    """Chaîne gratuite : OpenRouter (DeepSeek / Qwen) si la clé OPENROUTER_API_KEY existe, puis Pollinations (sans clé)."""
+    cibles = []
+    ork = os.environ.get("OPENROUTER_API_KEY")
+    if ork:
+        for m in ("deepseek/deepseek-chat-v3-0324:free", "qwen/qwen-2.5-72b-instruct:free", "meta-llama/llama-3.3-70b-instruct:free"):
+            cibles.append(("https://openrouter.ai/api/v1/chat/completions", m, {"Authorization": f"Bearer {ork}"}))
+    for m in ("openai-fast", "openai"):
+        cibles.append(("https://text.pollinations.ai/openai", m, {}))
+    for url, m, hdr in cibles:
         body = {"model": m, "messages": [{"role": "user", "content": prompt}], "temperature": 0.4, "max_tokens": 3500}
         for attempt in range(3):
             try:
-                req = urllib.request.Request(url, json.dumps(body).encode(),
-                                             {"Content-Type": "application/json", "Authorization": f"Bearer {KEY}",
-                                              "X-GitHub-Api-Version": "2022-11-28"})
-                with urllib.request.urlopen(req, timeout=180) as r:
-                    raw = r.read(); hd = dict(r.headers)
+                req = urllib.request.Request(url, json.dumps(body).encode(), {"Content-Type": "application/json", "User-Agent": "Mozilla/5.0", **hdr})
+                with urllib.request.urlopen(req, timeout=240) as r:
+                    raw = r.read()
                 try:
-                    return json.loads(raw)["choices"][0]["message"]["content"]
+                    out = json.loads(raw)["choices"][0]["message"]["content"]
+                    if out and out.strip():
+                        print("modèle :", url[8:28], m); return out
                 except Exception:
-                    print("réponse inattendue", url[8:30], m, r.status, raw[:200], {k: hd[k] for k in list(hd)[:8]}); break
+                    pass
+                print("réponse inattendue", m, raw[:200]); time.sleep(10)
             except urllib.error.HTTPError as e:
-                print("LLM", url[8:30], m, e.code, e.read()[:300])
-                if e.code == 429 and attempt < 2:
-                    time.sleep(30 * (attempt + 1)); continue
-                break
+                print("LLM", m, e.code, e.read()[:200])
+                time.sleep(20 * (attempt + 1))
             except Exception as e:
-                print("LLM erreur", url[8:30], m, e); break
-    skip("modèle indisponible")
+                print("LLM erreur", m, e); time.sleep(10)
+    skip("aucun modèle disponible")
 
 
 def jparse(t):
@@ -142,6 +145,7 @@ def jparse(t):
         return None
 
 
+KEY = "x"
 if not KEY:
     skip("GITHUB_TOKEN absent")
 hist = json.load(open(HIST)) if os.path.exists(HIST) else []
