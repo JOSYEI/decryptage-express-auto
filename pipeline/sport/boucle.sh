@@ -3,7 +3,7 @@
 # (rattrape les retards de GitHub), puis relance sa suite avant de s'arrêter. Une relance horaire sert de filet de sécurité.
 set +e
 git config user.name "de-auto"; git config user.email "de-auto@users.noreply.github.com"
-sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && pip install -q pillow edge-tts numpy
+sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-noto-color-emoji && pip install -q pillow edge-tts numpy
 FIN=$(( $(date +%s) + 340*60 ))
 while true; do
   git pull --rebase -q 2>/dev/null || true
