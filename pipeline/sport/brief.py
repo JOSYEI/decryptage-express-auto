@@ -120,7 +120,7 @@ def veille():
         if any(f in (x["titre"] + " ").lower() for f in FR):
             x["_s"] += 6
     # Analyse des vues (déc. 2026) : XV de France + stars en conflit + citation choc = le meilleur format
-    RUG = ("xv de france", "bleus", "rugby", "top 14", "world rugby", "dupont", "ramos", "etzebeth", "bielle-biarrey", "lartot", "marchand", "alldritt", "jalibert", "ntamack", "galthié", "springboks", "all blacks", "six nations", "barrett", "mauvaka", "penaud")
+    RUG = ("xv de france", "rugby", "top 14", "world rugby", "dupont", "ramos", "etzebeth", "bielle-biarrey", "lartot", "marchand", "alldritt", "jalibert", "ntamack", "galthié", "springboks", "all blacks", "six nations", "barrett", "mauvaka", "penaud")
     CONF = ("clash", "accroch", "dénonce", "vaste blague", "scandale", "réplique", "tacle", "attaque", "critique", "colère", "injust", "polémique", "tension")
     for x in unique:
         tl = (x["titre"] + " " + x["extrait"]).lower()
@@ -131,6 +131,7 @@ def veille():
         if "«" in x["titre"] or "\"" in x["titre"]:
             x["_s"] += 2  # une citation dans le titre = matière à citation choc
     unique = [x for x in unique if x["_n"] >= 1]
+    unique = [x for x in unique if any(r in (x["titre"] + " " + x["extrait"]).lower() for r in RUG)]  # niche : rugby uniquement
     unique.sort(key=lambda x: -x["_s"])
     global POOL
     POOL = unique
@@ -228,7 +229,7 @@ for tentative in range(6):
     DOC = json.dumps(ITEMS, ensure_ascii=False)
     P1 = f"""Nous sommes le {now.strftime('%d/%m/%Y à %Hh%M')} (heure de Paris). Tu es rédacteur pour « Décryptage Express », média français de polémiques du sport français.
 Articles trouvés par la veille ({FEN}) :\n{DOC}
-Choisis la polémique, déclaration, affaire ou décision la plus forte concernant le sport français (sportifs, clubs, instances françaises, ou événement qui touche la France), reprise par AU MOINS DEUX médias différents. RÈGLE DE NICHE : le rugby et le XV de France passent en premier (stars en conflit, citation choc, injustice) : si un sujet de rugby est repris par au moins deux médias, choisis-le. Sinon un autre sport français. Le sujet doit toujours porter sur le SPORT : un sportif, un club, une instance sportive ; jamais un artiste, rappeur, influenceur ou une affaire de people, même s'il parle d'un sportif. Si aucune vraie polémique ne ressort, prends l'actualité sportive française la plus forte qui comporte une déclaration, une décision ou un enjeu précis : ne réponds skip qu'en dernier recours.
+Choisis la polémique, déclaration, affaire ou décision la plus forte concernant le rugby (joueurs, clubs, instances), reprise par AU MOINS DEUX médias différents. NICHE UNIQUE : le RUGBY, surtout le XV de France (stars en conflit, citation choc, injustice, polémique, décision). Choisis uniquement un sujet de rugby ; si plusieurs, le plus fort. Aucun autre sport, aucun artiste, rappeur, influenceur ni people. S'il n'y a vraiment aucun sujet de rugby exploitable, réponds skip.
 Évite ces sujets déjà traités ou déjà écartés : {DEJA_LABEL}; {'; '.join(exclus) or 'aucun'}.
 Réponds UNIQUEMENT en JSON : {{"status":"ok","sujet":"titre court du sujet","mots_cles":["4 à 6 mots distinctifs du sujet (noms propres, club) tels qu'ils apparaissent dans les titres"]}} ou {{"status":"skip","why":"..."}}."""
     b0 = None
