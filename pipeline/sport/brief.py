@@ -228,7 +228,7 @@ for tentative in range(6):
     DOC = json.dumps(ITEMS, ensure_ascii=False)
     P1 = f"""Nous sommes le {now.strftime('%d/%m/%Y à %Hh%M')} (heure de Paris). Tu es rédacteur pour « Décryptage Express », média français de polémiques du sport français.
 Articles trouvés par la veille ({FEN}) :\n{DOC}
-Choisis la polémique, déclaration, affaire ou décision la plus forte concernant le sport français (sportifs, clubs, instances françaises, ou événement qui touche la France), reprise par AU MOINS DEUX médias différents.
+Choisis la polémique, déclaration, affaire ou décision la plus forte concernant le sport français (sportifs, clubs, instances françaises, ou événement qui touche la France), reprise par AU MOINS DEUX médias différents. Priorité au rugby et au XV de France (stars en conflit, citation choc, injustice). Si aucune vraie polémique ne ressort, prends l'actualité sportive française la plus forte qui comporte une déclaration, une décision ou un enjeu précis : ne réponds skip qu'en dernier recours.
 Évite ces sujets déjà traités ou déjà écartés : {DEJA_LABEL}; {'; '.join(exclus) or 'aucun'}.
 Réponds UNIQUEMENT en JSON : {{"status":"ok","sujet":"titre court du sujet","mots_cles":["4 à 6 mots distinctifs du sujet (noms propres, club) tels qu'ils apparaissent dans les titres"]}} ou {{"status":"skip","why":"..."}}."""
     b0 = None
