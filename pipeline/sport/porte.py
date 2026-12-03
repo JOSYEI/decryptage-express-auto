@@ -4,10 +4,11 @@ m = n.hour * 60 + n.minute
 jour = n.strftime("%Y-%m-%d")
 etat = json.load(open("sport_state.json")) if os.path.exists("sport_state.json") else {}
 # nom, minute de départ, fenêtre de veille, heures de publication, retard maximum toléré (minutes après le dernier créneau)
-blocs = [("matin", 330, "de 21h hier à 5h30", [(6, 0), (6, 15), (6, 30)], 60),
-         ("8h", 450, "de 16h hier à 7h30", [(8, 0)], 120),
-         ("12h", 690, "de 8h à 11h30", [(12, 0)], 120),
-         ("16h", 930, "de 12h à 15h30", [(16, 0)], 120)]
+blocs = [("6h", 330, "des dernières 24 heures", [(6, 0)], 120),
+         ("10h", 570, "de 22h hier à 9h30", [(10, 0)], 120),
+         ("14h", 810, "de 6h à 13h30", [(14, 0)], 120),
+         ("18h", 1050, "de 10h à 17h30", [(18, 0)], 120),
+         ("22h", 1290, "de 14h à 21h30", [(22, 0)], 120)]
 forcer = os.environ.get("FORCER") == "true"
 go, fen, slots, cle = False, "", [], ""
 if forcer:

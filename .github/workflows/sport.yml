@@ -1,4 +1,4 @@
-name: "Short sport (boucle, veille, vidéo, publication 6h 6h15 6h30 8h 12h 16h)"
+name: "Short sport (boucle, veille, vidéo, publication 6h 10h 14h 18h 22h)"
 # Aucun agent Claude, aucun ordinateur : tout tourne ici. La boucle vérifie l'heure de Paris chaque minute (dépôt public : minutes illimitées),
 # fait chaque bloc une seule fois (sport_state.json), rattrape les retards, et se relance elle-même ; le cron horaire est un filet de sécurité.
 on:
