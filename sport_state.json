@@ -10,9 +10,9 @@
   "publiees": 1
  },
  "2026-12-03-10h": {
-  "tries": 2,
-  "done": false,
-  "publiees": 0
+  "tries": 3,
+  "done": true,
+  "publiees": 1
  },
  "2026-12-03-6h": {
   "tries": 1,
