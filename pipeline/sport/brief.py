@@ -125,9 +125,9 @@ def veille():
     for x in unique:
         tl = (x["titre"] + " " + x["extrait"]).lower()
         if any(r in tl for r in RUG):
-            x["_s"] += 8
+            x["_s"] += 20
             if any(c in tl for c in CONF):
-                x["_s"] += 4
+                x["_s"] += 6
         if "«" in x["titre"] or "\"" in x["titre"]:
             x["_s"] += 2  # une citation dans le titre = matière à citation choc
     unique = [x for x in unique if x["_n"] >= 1]
@@ -228,7 +228,7 @@ for tentative in range(6):
     DOC = json.dumps(ITEMS, ensure_ascii=False)
     P1 = f"""Nous sommes le {now.strftime('%d/%m/%Y à %Hh%M')} (heure de Paris). Tu es rédacteur pour « Décryptage Express », média français de polémiques du sport français.
 Articles trouvés par la veille ({FEN}) :\n{DOC}
-Choisis la polémique, déclaration, affaire ou décision la plus forte concernant le sport français (sportifs, clubs, instances françaises, ou événement qui touche la France), reprise par AU MOINS DEUX médias différents. Priorité au rugby et au XV de France (stars en conflit, citation choc, injustice). Si aucune vraie polémique ne ressort, prends l'actualité sportive française la plus forte qui comporte une déclaration, une décision ou un enjeu précis : ne réponds skip qu'en dernier recours.
+Choisis la polémique, déclaration, affaire ou décision la plus forte concernant le sport français (sportifs, clubs, instances françaises, ou événement qui touche la France), reprise par AU MOINS DEUX médias différents. RÈGLE DE NICHE : le rugby et le XV de France passent en premier (stars en conflit, citation choc, injustice) : si un sujet de rugby est repris par au moins deux médias, choisis-le. Sinon un autre sport français. Le sujet doit toujours porter sur le SPORT : un sportif, un club, une instance sportive ; jamais un artiste, rappeur, influenceur ou une affaire de people, même s'il parle d'un sportif. Si aucune vraie polémique ne ressort, prends l'actualité sportive française la plus forte qui comporte une déclaration, une décision ou un enjeu précis : ne réponds skip qu'en dernier recours.
 Évite ces sujets déjà traités ou déjà écartés : {DEJA_LABEL}; {'; '.join(exclus) or 'aucun'}.
 Réponds UNIQUEMENT en JSON : {{"status":"ok","sujet":"titre court du sujet","mots_cles":["4 à 6 mots distinctifs du sujet (noms propres, club) tels qu'ils apparaissent dans les titres"]}} ou {{"status":"skip","why":"..."}}."""
     b0 = None
