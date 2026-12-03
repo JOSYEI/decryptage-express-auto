@@ -143,16 +143,23 @@ im = Image.open(src).convert("RGB"); r = max(W / im.width, H / im.height)
 im = im.resize((int(im.width * r) + 1, int(im.height * r) + 1)); l = (im.width - W) // 2; t = (im.height - H) // 2
 im = ImageEnhance.Brightness(im.crop((l, t, l + W, t + H))).enhance(0.45).convert("RGBA"); d = ImageDraw.Draw(im)
 F = lambda s: ImageFont.truetype(FONT, s)
-def fit(txt, size):
-    while d.textlength(txt, font=F(size)) > 960 and size > 60: size -= 6
+def fit(txt, size, mx=800):
+    while d.textlength(txt, font=F(size)) > mx and size > 50: size -= 6
     return size
-def c(t, y, s, fill, st=6):
-    s = fit(t, s); d.text((W // 2, y), t, font=F(s), fill=fill, anchor="mm", stroke_width=st, stroke_fill=(0, 0, 0))
+def c(t, y, s, fill, st=6, mx=800):
+    s = fit(t, s, mx); d.text((W // 2, y), t, font=F(s), fill=fill, anchor="mm", stroke_width=st, stroke_fill=(0, 0, 0))
+# style validé : cadre cerclé de cyan sur fond sombre, surtitre, 3 lignes, sous-titre, nom de la chaîne
+ov = Image.new("RGBA", im.size, (0, 0, 0, 0)); od_ = ImageDraw.Draw(ov)
+od_.rectangle((90, 600, 990, 1380), fill=(0, 0, 0, 150)); im = Image.alpha_composite(im, ov); d = ImageDraw.Draw(im)
+d.rectangle((90, 600, 990, 1380), outline=(34, 211, 238), width=6)
+tl = (" ".join(b.get("couverture") or []) + " " + (b.get("titre") or "")).lower()
+kick = "XV DE FRANCE" if any(k in tl for k in ("xv de france", "bleus", "france", "français")) else "RUGBY"
+c(kick, 690, 70, (255, 255, 255), 3)
 cv = (b.get("couverture") or ["À LA UNE", "", ""]) + ["", "", ""]
-for txt, y, col in zip(cv[:3], (700, 900, 1100), ((255, 255, 255), (34, 211, 238), (230, 45, 55))):
-    if txt: c(txt.upper(), y, 190, col)
-c((b.get("couverture_sous_titre") or "").upper(), 1300, 52, (255, 255, 255), 4)
-d.rounded_rectangle((250, 1380, 830, 1450), radius=35, fill=(230, 45, 55)); c("DÉCRYPTAGE EXPRESS", 1415, 36, (255, 255, 255), 0)
+for txt, y, col in zip(cv[:3], (850, 1020, 1190), ((255, 255, 255), (34, 211, 238), (230, 45, 55))):
+    if txt: c(txt.upper(), y, 150, col)
+c((b.get("couverture_sous_titre") or "").upper(), 1310, 46, (255, 190, 60), 3)
+d.rounded_rectangle((250, 1450, 830, 1520), radius=35, fill=(230, 45, 55)); c("DÉCRYPTAGE EXPRESS", 1485, 36, (255, 255, 255), 0)
 
 # 6) dossier de sortie compatible publish.py
 od = os.path.join("out", dt.datetime.utcnow().strftime("%Y%m%d-%H%M") + "-short"); os.makedirs(od, exist_ok=True)
