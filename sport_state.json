@@ -35,9 +35,9 @@
   "publiees": 1
  },
  "2026-12-04-10h": {
-  "tries": 2,
-  "done": false,
-  "publiees": 0
+  "tries": 3,
+  "done": true,
+  "publiees": 1
  },
  "2026-12-04-6h": {
   "tries": 3,
