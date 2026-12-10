@@ -265,6 +265,7 @@ Voici le contenu réel des articles : {SRC}
 Étape 1 : liste les FAITS PRÉCIS (qui, quoi, quand, chiffres, citations attribuées, décisions, enjeux) écrits dans AU MOINS DEUX articles de médias différents. Il en faut au moins 4 qui apportent une vraie information. Si les articles sont trop vagues pour cela, réponds {{"status":"skip","why":"trop vague"}}.
 Étape 2 : écris la voix off de 50 à 58 mots (jamais plus de 60), tutoiement, phrases courtes, avec CETTE structure :
  1) accroche forte avec l'information centrale ; 2) deux ou trois faits précis (noms, chiffres, dates) dont, quand les articles en contiennent une, UNE CITATION CHOC entre guillemets attribuée à son auteur (« selon », « affirme », « dénonce ») ; 3) LE DÉCRYPTAGE : une ou deux phrases qui expliquent l'enjeu, ce que ça change ou ce qui peut se passer ensuite, uniquement déduit des articles ; 4) une question courte qui OPPOSE DEUX CAMPS, de préférence sous une de ces formes : « Scandale ou choix justifié ? », « Qui a raison ? », « Injustice ou mérité ? » (adapte les deux termes au sujet) ; 5) EXACTEMENT « Dis-le en commentaire et abonne-toi ! ».
+LOGIQUE OBLIGATOIRE : le texte se lit comme une mini-histoire en 3 temps (ce qui s'est passé → pourquoi ça fait polémique → ce qui est en jeu), chaque phrase découle de la précédente. Interdit : empiler des mots-clés ou des fragments (« altercation, chambrages, déclarations »), citer sans dire QUI parle et À PROPOS DE QUOI, sauter d'une idée à l'autre. Une citation s'introduit toujours par une phrase complète (« X répond à Y : « … » ») et se comprend sans autre contexte. Relis-toi : un auditeur qui entend le Short une seule fois doit tout comprendre.
 Aucun fait, chiffre ou nom absent des articles. Pas de phrase creuse ni de remplissage.
 Étape 3 : métadonnées. Réponds UNIQUEMENT en JSON :
 {{"status":"ok","sujet":"{sujet}","faits":["..."],"voix":"...","chips":["une étiquette MAJUSCULES de 22 caractères max par phrase de la voix, dans l'ordre"],
@@ -295,6 +296,14 @@ Réponds UNIQUEMENT en JSON : {{"voix":"...","chips":["une étiquette MAJUSCULES
             b["voix"] = v
             if r2.get("chips"):
                 b["chips"] = r2["chips"]
+    P5 = f"""Relis cette voix off de Short comme un auditeur qui l'entend une seule fois. Vérifie : 1) chaque phrase découle de la précédente (pas de saut d'idée) ; 2) aucune liste de mots ou de fragments sans verbe ; 3) toute citation est introduite par qui parle et à propos de quoi, et se comprend seule ; 4) l'enjeu est clair. Si un défaut existe, RÉÉCRIS la voix pour le corriger : 50 à 58 mots, mêmes faits (n'en ajoute aucun), la question à deux camps, et finis EXACTEMENT par « Dis-le en commentaire et abonne-toi ! ». Si tout est logique, renvoie-la telle quelle.
+Faits vérifiés : {json.dumps(b.get("faits") or [], ensure_ascii=False)}
+Voix : {v}
+Réponds UNIQUEMENT en JSON : {{"voix":"...","chips":["une étiquette MAJUSCULES de 22 caractères max par phrase, dans l'ordre"]}}"""
+    r5 = jparse(llm(P5)) or {}
+    v5 = (r5.get("voix") or "").strip()
+    if v5.endswith("abonne-toi !") and 50 <= len(v5.split()) <= 60 and r5.get("chips"):
+        v, nb = v5, len(v5.split()); b["voix"] = v; b["chips"] = r5["chips"]
     if not 50 <= nb <= 68 or not v.endswith("abonne-toi !") or len(b.get("faits") or []) < 4:
         exclus.append(sujet); last = f"voix invalide ({nb} mots, {len(b.get('faits') or [])} faits)"; print("écarté :", last); continue
     corpus = re.sub(r"\s+", " ", (SRC + DOC).lower().replace("’", "'")) + " franceinfo rmc sport lequipe l'équipe le monde le parisien eurosport ouest-france yahoo"
