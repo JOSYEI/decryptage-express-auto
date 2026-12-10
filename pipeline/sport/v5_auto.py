@@ -74,7 +74,29 @@ for i,w in enumerate(words):
     if i in brk or sum(len(words[j][0]) for j in cur)+len(cur)>=15:
         chunks.append(cur);cur=[]
 if cur:chunks.append(cur)
-def subtitle(d,T):
+EMO_FONT=next(iter(glob.glob('/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf')),None)
+_emc={}
+def emoji_img(ch,size):
+    """Emoji couleur Noto (bitmap 109 px) mis à l'échelle ; None si la police est absente."""
+    if not EMO_FONT:return None
+    k=(ch,size)
+    if k not in _emc:
+        try:
+            f=ImageFont.truetype(EMO_FONT,109);im=Image.new('RGBA',(136,128),(0,0,0,0))
+            ImageDraw.Draw(im).text((0,0),ch,font=f,embedded_color=True)
+            _emc[k]=im.resize((size,int(size*128/136)),Image.LANCZOS)
+        except Exception:_emc[k]=None
+    return _emc[k]
+KW=[(('scandale','polémique','blague','colère','honte','injust'),'🔥'),(('meilleur','titre','trophée','élu','sacré','victoire','gagn'),'🏆'),
+    (('france','bleus','français'),'🇫🇷'),(('rugby','xv','mêlée','essai'),'🏉'),(('blessure','absent','fracture','opération'),'🚑'),
+    (('selon','affirme','dénonce','déclare'),'🎤'),(('?',),'🤔')]
+ROT=['🏉','🔥','💥','⚡','🎯','😱','👀']
+def emo_for(ci,txt):
+    t=txt.lower()
+    for ks,e in KW:
+        if any(k in t for k in ks):return e
+    return ROT[ci%len(ROT)]
+def subtitle(d,T,im=None):
     for ci,c in enumerate(chunks):
         s=words[c[0]][1]-0.05
         e=words[c[-1]][2]+0.12
@@ -82,34 +104,59 @@ def subtitle(d,T):
         if s<=T<e:
             txt=' '.join(words[j][0] for j in c).upper()
             fs=122
-            while d.textlength(txt,font=fo(fs))>960:fs-=6
-            pop=1+0.12*ease(1-(T-s)/0.15)
-            f=fo(int(fs*pop));cx,cy=W//2,1010
-            # per-word color highlight
-            parts=[(words[j][0].upper(),words[j][1]<=T) for j in c]
-            tot=d.textlength(txt,font=f);x=cx-tot/2
-            sp_=d.textlength(' ',font=f)
-            for t,on in parts:
-                d.text((x,cy),t,font=f,fill=CY if (on and words[c[[p[0] for p in parts].index(t)]][1]<=T<words[c[[p[0] for p in parts].index(t)]][2]+0.05) else WH,anchor='lm',stroke_width=9,stroke_fill=(0,0,0))
-                x+=d.textlength(t,font=f)+sp_
+            while d.textlength(txt,font=fo(fs))>940:fs-=6
+            base=fo(fs);cx,cy=W//2,H//2   # centré exactement au milieu de l'écran
+            lt=T-s;pop=1+0.22*ease(1-lt/0.2)  # rebond d'entrée
+            sp_=d.textlength(' ',font=base)*1.15
+            items=[]
+            for j in c:
+                wd=words[j][0].upper();act=words[j][1]<=T<words[j][2]+0.05
+                f=fo(int(fs*(1.14 if act else 1)*(pop if lt<0.2 else 1))) if (act or lt<0.2) else base
+                items.append((j,wd,act,f,d.textlength(wd,font=f)))
+            tot=sum(i[4] for i in items)+sp_*(len(items)-1)
+            while tot>1010 and fs>60:  # jamais coupé sur les bords
+                fs-=6;base=fo(fs);sp_=d.textlength(' ',font=base)*1.15
+                items=[(j,wd,act,fo(int(fs*(1.14 if act else 1))),d.textlength(wd,font=fo(int(fs*(1.14 if act else 1))))) for j,wd,act,_,_ in items]
+                tot=sum(i[4] for i in items)+sp_*(len(items)-1)
+            x=cx-tot/2
+            for j,wd,act,f,wl in items:
+                past=words[j][1]<=T
+                col=OR if act else (WH if past else (190,200,220))
+                mx=x+wl/2
+                d.text((mx,cy+9),wd,font=f,fill=(0,0,0,170),anchor='mm',stroke_width=11,stroke_fill=(0,0,0,170))
+                d.text((mx,cy),wd,font=f,fill=col,anchor='mm',stroke_width=9,stroke_fill=(0,0,0))
+                x+=wl+sp_
+            if ci%2==0 and im is not None:  # un emoji tous les deux sous-titres
+                em=emoji_img(emo_for(ci,txt),int(170*(1+0.25*ease(1-lt/0.25))))
+                if em:im.alpha_composite(em,(cx-em.width//2,cy-fs-em.height//2-70))
             return
-def cta(d,T):
-    s=CFG.get('cta',VOE-2.0)
+def cta(d,T,im=None):
+    s=CFG.get('cta',VOE-2.0);click=CFG.get('click',s+1.2)
     if T<s:return
-    lt=T-s;e=ease(lt/0.5);cx=W//2;y=1330
-    pill(d,cx,y,720,160,RD);tx(d,"S'ABONNER",(cx-30,y),70,WH)
-    bx=cx+300;d.ellipse((bx-46,y-46,bx+46,y+46),fill=WH)
-    d.pieslice((bx-20,y-28,bx+20,y+12),180,360,fill=NAVY);d.polygon([(bx-20,y-8),(bx+20,y-8),(bx+27,y+14),(bx-27,y+14)],fill=NAVY);d.ellipse((bx-6,y+14,bx+6,y+26),fill=NAVY)
-    k=ease((lt-1.5)/0.3)
-    if 0<k<1:d.ellipse((cx-70-70*k,y-70*k,cx+70+70*k,y+70*k),outline=WH,width=5)
+    lt=T-s;e=ease(lt/0.35);cx=W//2;y=1480
+    off=int((1-e)*260)  # le bouton monte du bas de l'écran
+    pill(d,cx,y+off,720,160,RD);tx(d,"S'ABONNER",(cx-30,y+off),70,WH)
+    bx=cx+300;d.ellipse((bx-46,y+off-46,bx+46,y+off+46),fill=WH)
+    d.pieslice((bx-20,y+off-28,bx+20,y+off+12),180,360,fill=NAVY);d.polygon([(bx-20,y+off-8),(bx+20,y+off-8),(bx+27,y+off+14),(bx-27,y+off+14)],fill=NAVY);d.ellipse((bx-6,y+off+14,bx+6,y+off+26),fill=NAVY)
+    # le doigt 👆 arrive vers le bouton, appuie au moment du « abonne-toi », puis reste
+    ta=click-0.9
+    if T>=ta and im is not None:
+        k=ease((T-ta)/0.8);tap=1-0.22*ease(1-abs(T-click)/0.12) if abs(T-click)<0.12 else 1
+        hx=int(cx+420-(420-120)*k);hy=int(y+330-(330-60)*k)
+        sz=int(190*tap);em=emoji_img('👆',sz)
+        if em:im.alpha_composite(em,(hx-em.width//2,hy))
+        else:d.ellipse((hx-45,hy,hx+45,hy+90),fill=WH,outline=NAVY,width=6)
+    if T>=click:
+        r=ease((T-click)/0.45)
+        if r<1:d.ellipse((cx-70-110*r,y-70*r-55*r,cx+70+110*r,y+70*r+55*r),outline=WH,width=int(7*(1-r))+1)
 def header(d):
     tx(d,'DÉCRYPTAGE EXPRESS',(W//2,150),44,CY,2);d.line((W//2-250,185,W//2+250,185),fill=CY,width=3)
     tx(d,"Images : Wikimedia Commons (licences libres)",(W//2,1780),24,(200,210,230))
 def frame(n):
     T=n/FPS
-    im=Image.fromarray(photo(T));d=ImageDraw.Draw(im,'RGBA')
-    header(d);widget(d,T);subtitle(d,T);cta(d,T)
-    return np.asarray(im).tobytes()
+    im=Image.fromarray(photo(T)).convert('RGBA');d=ImageDraw.Draw(im,'RGBA')
+    header(d);widget(d,T);subtitle(d,T,im);cta(d,T,im)
+    return np.asarray(im.convert('RGB')).tobytes()
 if __name__=='__main__':
     p=sp.Popen(['ffmpeg','-y','-v','error','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r',str(FPS),'-i','-','-i','audio5.wav','-c:v','libx264','-preset','veryfast','-crf','21','-pix_fmt','yuv420p','-c:a','aac','-b:a','192k','-shortest','out.mp4'],stdin=sp.PIPE)
     with Pool(2) as pool:
