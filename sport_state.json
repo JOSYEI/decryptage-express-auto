@@ -1,9 +1,4 @@
 {
- "2026-12-03-14h": {
-  "tries": 1,
-  "done": true,
-  "publiees": 1
- },
  "2026-12-03-18h": {
   "tries": 1,
   "done": true,
@@ -192,6 +187,11 @@
  "2026-12-10-6h": {
   "tries": 3,
   "done": true,
+  "publiees": 0
+ },
+ "2026-12-11-10h": {
+  "tries": 1,
+  "done": false,
   "publiees": 0
  },
  "2026-12-11-6h": {
