@@ -55,7 +55,8 @@ def pop(t0,f):
     x=np.sin(2*np.pi*f*tt*(1+tt*3))*np.exp(-tt*22)*0.03;sfx[s:s+n]+=x[:max(0,min(n,N-s))]
 for s,f in zip([0.35,3.7,6.1,9.3,13.8,16.2,18.4,20.2],[620,740,540,880,460,700,500,820]):
     pass
-ct=VOE-2.0+1.5+0.05
+import os
+ct=(json.load(open('cfg.json')).get('click') if os.path.exists('cfg.json') else None) or (VOE-0.45)
 for dly,f in [(0,1568),(0.2,2093)]:
     s=int((ct+dly)*SR);n=int(1.4*SR);tt=np.arange(n)/SR
     sfx[s:s+n]+=((np.sin(2*np.pi*f*tt)+0.5*np.sin(2*np.pi*f*2.76*tt))*np.exp(-tt*4)*0.07)[:N-s]
