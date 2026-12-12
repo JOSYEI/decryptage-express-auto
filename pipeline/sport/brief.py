@@ -268,7 +268,7 @@ Voici le contenu réel des articles : {SRC}
 Aucun fait, chiffre ou nom absent des articles. Pas de phrase creuse ni de remplissage.
 Étape 3 : métadonnées. Réponds UNIQUEMENT en JSON :
 {{"status":"ok","sujet":"{sujet}","faits":["..."],"voix":"...","chips":["une étiquette MAJUSCULES de 22 caractères max par phrase de la voix, dans l'ordre"],
- "pages_wikipedia":["8 à 14 pages de LIEUX, stades, villes, salles, trophées, objets liés au sujet — JAMAIS de page de personne"],
+ "pages_wikipedia":["8 à 14 pages de LIEUX et objets de RUGBY : stades (Stade de France, Twickenham, Stade Ernest-Wallon…), villes, trophées, ballon de rugby, terrain — JAMAIS de page de personne"],
  "titre":"titre YouTube viral à mots-clés, 60 à 95 caractères, sans point final",
  "description":"description complète : accroche, résumé en 3 puces, appel à commenter, présentation de la chaîne, decryptageexpress.com, 8 à 10 hashtags dont #DécryptageExpress",
  "tags":"15 à 18 tags nichés séparés par des virgules, 400 caractères maximum",
