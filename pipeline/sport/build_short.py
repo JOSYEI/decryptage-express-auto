@@ -67,9 +67,7 @@ NS = int(math.ceil(TOTAL / 1.5))
 # 2) images neuves (lieux/objets, jamais de personnes), dédoublonnées
 used_p = os.path.join(ROOT, "used_images.json")
 used = set(json.load(open(used_p))) if os.path.exists(used_p) else set()
-FALLBACK = ["Stade_de_France", "Parc_des_Princes", "Stade_Vélodrome", "Roland-Garros_(stadium)", "Accor_Arena", "Paris", "Marseille", "Lyon",
-            "Bordeaux", "Toulouse", "Lille", "Nice", "Palais_des_sports", "Football_pitch", "Rugby_union", "Olympic_Games", "Tour_de_France",
-            "Stade_Pierre-Mauroy", "Allianz_Riviera", "Groupama_Stadium", "Stade_Geoffroy-Guichard", "Stade_de_la_Beaujoire", "Stade_Bollaert-Delelis"]
+FALLBACK = ["Rugby_union", "Rugby_ball", "Rugby_union_scrum", "Terrain_de_rugby_à_XV", "Rugby_union_positions"]
 os.makedirs("imgs", exist_ok=True)
 
 def get(url):
@@ -88,7 +86,8 @@ def personne(lang, page):
     return bool(re.search(r"\b(né le|née le|born|footballeur|footballeuse|joueur|joueuse|rugbyman|judoka|athlète|tennisman|sportif|politician|homme politique|actor|acteur|chanteur)\b", t))
 
 n = 0
-for p in list(b.get("pages_wikipedia", [])) + FALLBACK:
+pages = [b.get("page_couverture")] + list(b.get("pages_wikipedia", [])) + FALLBACK
+for p in dict.fromkeys(x for x in pages if isinstance(x,str) and x.strip()):
     if n >= NS: break
     for lang in ("fr", "en"):
         j = get(f"https://{lang}.wikipedia.org/api/rest_v1/page/media-list/{urllib.parse.quote(p)}")
@@ -112,25 +111,41 @@ for p in list(b.get("pages_wikipedia", [])) + FALLBACK:
             if w < 700 or hh < 700: os.remove(out); continue
             used.add(h); n += 1
         break
+if 6 <= n < NS:
+    # Réutiliser les plans rugby avec un mouvement différent plutôt que des photos hors sujet.
+    for idx in range(n, NS):
+        shutil.copyfile(f"imgs/{idx % n:02d}.jpg", f"imgs/{idx:02d}.jpg")
+    n = NS
 if n < NS:
     print(f"images insuffisantes ({n}/{NS})"); json.dump({"status": "skip"}, open("brief.json", "w")); sys.exit(0)
 
 # 3) config : fins de phrases + chips calés sur la voix
 tokens = b["voix"].split()
+def _n(x): return re.sub(r"[^0-9a-zàâäçéèêëîïôöùûüÿœ]", "", x.lower())
+_cum, tokend = 0, []
+for t in tokens:
+    _cum += len(_n(t)); tokend.append(_cum)
+_c2, wcum = 0, []
+for w_ in words:
+    _c2 += len(_n(w_[0])); wcum.append(_c2)
 ends = []
-if len(tokens) == len(words):
-    ends = [i for i, t in enumerate(tokens) if re.search(r"[.!?…]$", t)]
-else:
-    ends = [i for i in range(len(words) - 1) if words[i + 1][1] - words[i][2] > 0.35]
+for i, t in enumerate(tokens):
+    if re.search(r"[.!?…]$", t):  # fin de phrase alignée sur les lettres, indépendante du découpage des mots de la voix
+        j = next((k for k, v in enumerate(wcum) if v >= tokend[i]), len(words) - 1)
+        if j not in ends: ends.append(j)
 brk = [e for e in ends if e < len(words) - 1]
 starts = [0] + [e + 1 for e in ends if e + 1 < len(words)]
 chips = []
 for i, (s, label) in enumerate(zip(starts, b.get("chips", []))):
     t0 = words[s][1] + 0.1
     nxt = words[starts[i + 1]][1] if i + 1 < len(starts) else words[-1][1]
-    if i == len(starts) - 1: continue  # la dernière phrase (appel à commenter) n'a pas d'étiquette
-    chips.append([round(t0, 2), round(max(t0 + 1.8, nxt - 0.3), 2), label[:24]])
-json.dump({"brk": brk, "chips": chips, "cta": round(words[starts[-1]][1], 2)}, open("cfg.json", "w"), ensure_ascii=False)
+    if i == len(starts) - 1 or nxt-t0 < 0.55: continue  # la dernière phrase (appel à commenter) n'a pas d'étiquette
+    chips.append([round(t0, 2), round(nxt - 0.08, 2), label[:24]])
+ab = [i for i, w_ in enumerate(words) if _n(w_[0]).startswith("abonne")]
+click = round(words[ab[-1]][1] + 0.15, 2) if ab else round(words[starts[-1]][1] + 1.2, 2)
+cta_start = max(words[-1][2] - 3.2, min(words[starts[-1]][1], click - 0.95))
+click = min(words[-1][2], max(cta_start + 0.7, click))
+json.dump({"brk": brk, "chips": chips, "cta": round(cta_start, 2), "click": click}, open("cfg.json", "w"), ensure_ascii=False)
 
 # 4) audio + vidéo
 sp.check_call([sys.executable, os.path.join(HERE, "audio5.py")])
@@ -143,16 +158,23 @@ im = Image.open(src).convert("RGB"); r = max(W / im.width, H / im.height)
 im = im.resize((int(im.width * r) + 1, int(im.height * r) + 1)); l = (im.width - W) // 2; t = (im.height - H) // 2
 im = ImageEnhance.Brightness(im.crop((l, t, l + W, t + H))).enhance(0.45).convert("RGBA"); d = ImageDraw.Draw(im)
 F = lambda s: ImageFont.truetype(FONT, s)
-def fit(txt, size):
-    while d.textlength(txt, font=F(size)) > 960 and size > 60: size -= 6
+def fit(txt, size, mx=800):
+    while d.textlength(txt, font=F(size)) > mx and size > 14: size -= 6
     return size
-def c(t, y, s, fill, st=6):
-    s = fit(t, s); d.text((W // 2, y), t, font=F(s), fill=fill, anchor="mm", stroke_width=st, stroke_fill=(0, 0, 0))
+def c(t, y, s, fill, st=6, mx=800):
+    s = fit(t, s, mx); d.text((W // 2, y), t, font=F(s), fill=fill, anchor="mm", stroke_width=st, stroke_fill=(0, 0, 0))
+# style validé : cadre cerclé de cyan sur fond sombre, surtitre, 3 lignes, sous-titre, nom de la chaîne
+ov = Image.new("RGBA", im.size, (0, 0, 0, 0)); od_ = ImageDraw.Draw(ov)
+od_.rectangle((90, 600, 990, 1380), fill=(4, 14, 36, 185)); im = Image.alpha_composite(im, ov); d = ImageDraw.Draw(im)
+d.rectangle((90, 600, 990, 1380), outline=(34, 211, 238), width=6)
+tl = (" ".join(b.get("couverture") or []) + " " + (b.get("titre") or "")).lower()
+kick = "XV DE FRANCE" if any(k in tl for k in ("xv de france", "bleus", "france", "français")) else "RUGBY"
+c(b.get("competition") or kick, 690, 70, (255, 255, 255), 3)
 cv = (b.get("couverture") or ["À LA UNE", "", ""]) + ["", "", ""]
-for txt, y, col in zip(cv[:3], (700, 900, 1100), ((255, 255, 255), (34, 211, 238), (230, 45, 55))):
-    if txt: c(txt.upper(), y, 190, col)
-c((b.get("couverture_sous_titre") or "").upper(), 1300, 52, (255, 255, 255), 4)
-d.rounded_rectangle((250, 1380, 830, 1450), radius=35, fill=(230, 45, 55)); c("DÉCRYPTAGE EXPRESS", 1415, 36, (255, 255, 255), 0)
+for txt, y, col in zip(cv[:3], (850, 1020, 1190), ((255, 255, 255), (230, 45, 55), (255, 255, 255))):
+    if txt: c(txt.upper(), y, 90 if txt.upper()=="VS" else 150, col)
+c((b.get("couverture_sous_titre") or "").upper(), 1310, 46, (255, 190, 60), 3)
+c("DÉCRYPTAGE EXPRESS", 195, 46, (34,211,238), 2)
 
 # 6) dossier de sortie compatible publish.py
 od = os.path.join("out", dt.datetime.utcnow().strftime("%Y%m%d-%H%M") + "-short"); os.makedirs(od, exist_ok=True)
