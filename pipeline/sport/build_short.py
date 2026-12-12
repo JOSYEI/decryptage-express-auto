@@ -178,7 +178,23 @@ c("DÉCRYPTAGE EXPRESS", 195, 46, (34,211,238), 2)
 
 # 6) dossier de sortie compatible publish.py
 od = os.path.join("out", dt.datetime.utcnow().strftime("%Y%m%d-%H%M") + "-short"); os.makedirs(od, exist_ok=True)
-shutil.copy("out.mp4", os.path.join(od, "video.mp4")); im.convert("RGB").save(os.path.join(od, "cover.jpg"), quality=92)
+import subprocess as sp
+def finish(cover, source, output):
+    # Une seconde de couverture. Ajustement modéré du rythme, sans modifier la hauteur de la voix.
+    duration = float(sp.check_output(["ffprobe","-v","error","-select_streams","v:0","-show_entries","stream=duration","-of","csv=p=0",source]))
+    speed = min(1.05,max(0.92,duration/25))
+    length = min(26,1+duration/speed)
+    filters = (f"[0:v]scale=1080:1920,setsar=1,format=yuv420p,setpts=PTS-STARTPTS[cover];"
+               f"[1:v]setpts=(PTS-STARTPTS)/{speed},fps=24,setsar=1,format=yuv420p[body];"
+               f"[cover][body]concat=n=2:v=1:a=0,fps=24,tpad=stop_mode=clone:stop_duration=0.1[v];"
+               f"[1:a]atempo={speed},adelay=1000:all=1,apad[a]")
+    sp.run(["ffmpeg","-v","error","-y","-loop","1","-framerate","24","-t","1","-i",cover,"-i",source,
+            "-filter_complex",filters,"-map","[v]","-map","[a]","-t",str(length),"-c:v","libx264","-preset","veryfast",
+            "-crf","18","-pix_fmt","yuv420p","-c:a","aac","-b:a","192k","-movflags","+faststart",output],check=True)
+im.convert("RGB").save("cover-final.jpg", quality=94)
+finish("cover-final.jpg", "out.mp4", "short-final.mp4")
+shutil.copy("cover-final.jpg", os.path.join(od, "cover.jpg"))
+shutil.copy("short-final.mp4", os.path.join(od, "video.mp4"))
 json.dump({"title": b["titre"][:100], "description": b["description"], "tags": b["tags"][:490], "pinned_comment": b["commentaire_epingle"]},
           open(os.path.join(od, "meta.json"), "w"), ensure_ascii=False)
 json.dump(sorted(used), open(used_p, "w"))
