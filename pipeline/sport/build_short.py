@@ -117,11 +117,18 @@ if n < NS:
 
 # 3) config : fins de phrases + chips calés sur la voix
 tokens = b["voix"].split()
+def _n(x): return re.sub(r"[^0-9a-zàâäçéèêëîïôöùûüÿœ]", "", x.lower())
+_cum, tokend = 0, []
+for t in tokens:
+    _cum += len(_n(t)); tokend.append(_cum)
+_c2, wcum = 0, []
+for w_ in words:
+    _c2 += len(_n(w_[0])); wcum.append(_c2)
 ends = []
-if len(tokens) == len(words):
-    ends = [i for i, t in enumerate(tokens) if re.search(r"[.!?…]$", t)]
-else:
-    ends = [i for i in range(len(words) - 1) if words[i + 1][1] - words[i][2] > 0.35]
+for i, t in enumerate(tokens):
+    if re.search(r"[.!?…]$", t):  # fin de phrase alignée sur les lettres, indépendante du découpage des mots de la voix
+        j = next((k for k, v in enumerate(wcum) if v >= tokend[i]), len(words) - 1)
+        if j not in ends: ends.append(j)
 brk = [e for e in ends if e < len(words) - 1]
 starts = [0] + [e + 1 for e in ends if e + 1 < len(words)]
 chips = []
@@ -130,7 +137,9 @@ for i, (s, label) in enumerate(zip(starts, b.get("chips", []))):
     nxt = words[starts[i + 1]][1] if i + 1 < len(starts) else words[-1][1]
     if i == len(starts) - 1: continue  # la dernière phrase (appel à commenter) n'a pas d'étiquette
     chips.append([round(t0, 2), round(max(t0 + 1.8, nxt - 0.3), 2), label[:24]])
-json.dump({"brk": brk, "chips": chips, "cta": round(words[starts[-1]][1], 2)}, open("cfg.json", "w"), ensure_ascii=False)
+ab = [i for i, w_ in enumerate(words) if _n(w_[0]).startswith("abonne")]
+click = round(words[ab[-1]][1] + 0.15, 2) if ab else round(words[starts[-1]][1] + 1.2, 2)
+json.dump({"brk": brk, "chips": chips, "cta": round(words[starts[-1]][1], 2), "click": click}, open("cfg.json", "w"), ensure_ascii=False)
 
 # 4) audio + vidéo
 sp.check_call([sys.executable, os.path.join(HERE, "audio5.py")])
