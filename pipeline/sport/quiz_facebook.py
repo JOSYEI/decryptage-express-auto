@@ -13,7 +13,7 @@ from datetime import datetime, timedelta, timezone
 # Paris reste à UTC+1 sur toute la période autorisée.
 PARIS = timezone(timedelta(hours=1))
 DAYS = [f"2026-12-{day}" for day in range(14, 26)]
-ACTIVE = frozenset()
+ACTIVE = frozenset(DAYS[6:])
 REPO = "JOSYEI/decryptage-express-auto"
 API = f"repos/{REPO}"
 DIGEST = "5b3565614dbe441cbd3fcde832e749507600c82d2a7c5d8ae262abe6fe48c210"
