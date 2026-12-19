@@ -1,0 +1,22 @@
+name: Beat factory - build clip
+on:
+  workflow_dispatch:
+  push:
+    paths: ["beat-factory/assets/**", "beat-factory/config.json", "beat-factory/build.py"]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Installer ffmpeg et les polices
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core
+      - name: Fabriquer la video
+        working-directory: beat-factory
+        run: python3 build.py
+      - name: Livrer le MP4
+        uses: actions/upload-artifact@v4
+        with:
+          name: clip
+          path: beat-factory/out/clip.mp4
+          retention-days: 3
