@@ -200,8 +200,8 @@
   "publiees": 0
  },
  "2026-12-20-plan": {
-  "tries": 2,
-  "done": false,
+  "tries": 3,
+  "done": true,
   "publiees": 0
  }
 }
