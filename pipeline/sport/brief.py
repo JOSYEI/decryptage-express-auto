@@ -78,6 +78,9 @@ def mots(t):
 POOL = []
 
 
+TOP = []
+
+
 def veille():
     items = []
     for u in FEEDS:
@@ -95,9 +98,18 @@ def veille():
             if t and recent(it.findtext("pubDate")):
                 items.append({"media": src, "titre": t, "extrait": d, "date": it.findtext("pubDate") or "", "lien": (it.findtext("link") or "").strip()})
     tend = set()
+    global TOP
+    TOP = []
     try:
         for it in lire(TENDANCES).iter("item"):
             tend |= mots(it.findtext("title") or "")
+            vol = 0
+            for ch in it:
+                if ch.tag.endswith("approx_traffic"):
+                    vol = int(re.sub(r"\D", "", ch.text or "") or 0)
+            TOP.append((vol, (it.findtext("title") or "").strip()))
+        TOP.sort(reverse=True)
+        print("tendances par volume :", TOP[:10])
     except Exception as e:
         print("tendances ignorées", e)
     for x in items:
@@ -307,6 +319,8 @@ last = "aucun sujet"
 for tentative in range(6):
     DOC = json.dumps(ITEMS, ensure_ascii=False)
     P1 = f"""Nous sommes le {now.strftime('%d/%m/%Y à %Hh%M')} (heure de Paris). Tu es rédacteur pour « Décryptage Express », média français de polémiques du sport français.
+Tendances de recherche Google France, par volume décroissant (volume, requête) : {TOP[:25]}
+Prends dans l'ordre la première tendance SPORT (la plus recherchée) qui n'a pas déjà été traitée et qui a des articles ci-dessous.
 Articles trouvés par la veille ({FEN}) :\n{DOC}
 Choisis la polémique, déclaration, affaire ou décision la plus forte concernant une PERSONNALITÉ POPULAIRE DU SPORT (star, champion, entraîneur, club majeur : football, rugby, tennis, cyclisme, basket, handball, judo, etc.), reprise par AU MOINS DEUX médias différents. Privilégie les sujets qui montent en ce moment (mots tendance) et les stars que le grand public connaît. Tous sports acceptés. Aucun artiste, rappeur, influenceur ni people hors sport. S'il n'y a vraiment aucun sujet exploitable, réponds skip.
 Évite ces sujets déjà traités ou déjà écartés : {DEJA_LABEL}; {'; '.join(exclus) or 'aucun'}.
