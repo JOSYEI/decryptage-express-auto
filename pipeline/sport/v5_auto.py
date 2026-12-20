@@ -111,7 +111,14 @@ def frame(n):
     header(d);widget(d,T);subtitle(d,T);cta(d,T)
     return np.asarray(im).tobytes()
 if __name__=='__main__':
-    p=sp.Popen(['ffmpeg','-y','-v','error','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r',str(FPS),'-i','-','-i','audio5.wav','-c:v','libx264','-preset','veryfast','-crf','21','-pix_fmt','yuv420p','-c:a','aac','-b:a','192k','-shortest','out.mp4'],stdin=sp.PIPE)
+    # Make Free limite les fichiers à 5 Mio. Conserver le rendu HD pour l’API directe.
+    limit = [] if os.getenv('YT_REFRESH_TOKEN') else ['-maxrate','1320k','-bufsize','1320k']
+    p=sp.Popen(['ffmpeg','-y','-v','error','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r',str(FPS),'-i','-','-i','audio5.wav','-c:v','libx264','-preset','veryfast','-crf','21',*limit,'-pix_fmt','yuv420p','-c:a','aac','-b:a','96k' if limit else '192k','-movflags','+faststart','-shortest','out.mp4'],stdin=sp.PIPE)
     with Pool(2) as pool:
         for b in pool.imap(frame,range(NF),chunksize=6):p.stdin.write(b)
-    p.stdin.close();p.wait();print('done',TOTAL,NS)
+    p.stdin.close()
+    if p.wait():
+        raise RuntimeError('Encodage vidéo impossible')
+    if limit and os.path.getsize('out.mp4') > 5242880:
+        raise RuntimeError('Short trop volumineux pour Make')
+    print('done',TOTAL,NS)
