@@ -7,10 +7,6 @@ sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && pip install -q 
 FIN=$(( $(date +%s) + 340*60 ))
 while true; do
   git pull --rebase -q 2>/dev/null || true
-  # Une seule série, aux dates autorisées. Indépendante des blocs d'actualité.
-  if [ "$FORCER" != "true" ] && [[ "$(date -u +%Y%m%d-%H%M)" =~ ^202612(1[4-9]|2[0-5])-(095[7-9]|100[0-9])$ ]]; then
-    timeout 300 python3 pipeline/sport/quiz_facebook.py --live || echo "::warning::Contrôler le journal du quiz Facebook"
-  fi
   SORTIE=$(python3 pipeline/sport/porte.py)
   GO=$(echo "$SORTIE" | sed -n 's/^go=//p'); export FENETRE=$(echo "$SORTIE" | sed -n 's/^fenetre=//p')
   CLE=$(echo "$SORTIE" | sed -n 's/^cle=//p'); export SLOTS=$(echo "$SORTIE" | sed -n 's/^slots=//p')
