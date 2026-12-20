@@ -268,12 +268,12 @@ Voici le contenu réel des articles : {SRC}
 Aucun fait, chiffre ou nom absent des articles. Pas de phrase creuse ni de remplissage.
 Étape 3 : métadonnées. Réponds UNIQUEMENT en JSON :
 {{"status":"ok","sujet":"{sujet}","faits":["..."],"voix":"...","chips":["une étiquette MAJUSCULES de 22 caractères max par phrase de la voix, dans l'ordre"],
- "pages_wikipedia":["8 à 14 pages de LIEUX, stades, villes, salles, trophées, objets liés au sujet — JAMAIS de page de personne"],
+ "pages_wikipedia":["8 à 14 pages de RUGBY directement liées au sujet : stade du match en premier, compétition, clubs, trophées et matériel de rugby, jamais de ville générique — JAMAIS de page de personne"],
  "titre":"titre YouTube viral à mots-clés, 60 à 95 caractères, sans point final",
  "description":"description complète : accroche, résumé en 3 puces, appel à commenter, présentation de la chaîne, decryptageexpress.com, 8 à 10 hashtags dont #DécryptageExpress",
  "tags":"15 à 18 tags nichés séparés par des virgules, 400 caractères maximum",
  "commentaire_epingle":"la même question à deux camps + invitation à s'abonner",
- "couverture":["MOT 1","MOT 2","MOT 3 !"],"couverture_sous_titre":"sous-titre court en majuscules","page_couverture":"une des pages_wikipedia"}}"""
+ "couverture":["nom court du premier camp","VS si duel sinon verbe","autre camp ou enjeu court"],"couverture_sous_titre":"sous-titre court en majuscules","page_couverture":"une des pages_wikipedia"}}"""
     b = None
     for _ in range(3):
         b = jparse(llm(P2))
