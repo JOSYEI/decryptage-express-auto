@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Veille rugby et rédaction via modèles gratuits, avec secours local sur GitHub Actions.
+"""Veille sport (tendances Google France + presse) et rédaction via modèles gratuits, avec secours local sur GitHub Actions.
 Règle absolue : on ne publie que si le sujet apparaît chez au moins 2 médias distincts ET si une seconde vérification passe,
 uniquement à partir des extraits fournis (rien d'inventé). Sortie : brief.json."""
 import json, os, re, sys, time, datetime as dt, urllib.request, urllib.error, urllib.parse, xml.etree.ElementTree as ET
@@ -78,6 +78,9 @@ def mots(t):
 POOL = []
 
 
+TOP = []
+
+
 def veille():
     items = []
     for u in FEEDS:
@@ -95,9 +98,18 @@ def veille():
             if t and recent(it.findtext("pubDate")):
                 items.append({"media": src, "titre": t, "extrait": d, "date": it.findtext("pubDate") or "", "lien": (it.findtext("link") or "").strip()})
     tend = set()
+    global TOP
+    TOP = []
     try:
         for it in lire(TENDANCES).iter("item"):
             tend |= mots(it.findtext("title") or "")
+            vol = 0
+            for ch in it:
+                if ch.tag.endswith("approx_traffic"):
+                    vol = int(re.sub(r"\D", "", ch.text or "") or 0)
+            TOP.append((vol, (it.findtext("title") or "").strip()))
+        TOP.sort(reverse=True)
+        print("tendances par volume :", TOP[:10])
     except Exception as e:
         print("tendances ignorées", e)
     for x in items:
@@ -111,7 +123,7 @@ def veille():
     for x in unique:
         autres = {y["media"] for y in unique if y["media"] != x["media"] and len(x["_m"] & y["_m"]) >= 3}
         x["_n"] = len(autres)
-        x["_s"] = 3 * len(autres) + 2 * any(p in x["titre"].lower() for p in POL) + 2 * bool(x["_m"] & tend)
+        x["_s"] = 3 * len(autres) + 2 * any(p in x["titre"].lower() for p in POL) + 8 * bool(x["_m"] & tend)
     FR = ("psg", "paris", "marseille", "om ", "lyon", "monaco", "lens", "rennes", "lille", "nice", "bleus", "deschamps", "mbappé", "dupont", "riner",
           "ligue 1", "top 14", "ffr", "fff", "lfp", "france", "français", "française", "tricolore", "tour de france", "roland-garros", "marseillais", "parisien", "nantes", "bordeaux", "strasbourg", "toulouse", "montpellier", "toulon", "racing")
     for x in unique:
@@ -123,13 +135,12 @@ def veille():
     for x in unique:
         tl = (x["titre"] + " " + x["extrait"]).lower()
         if any(r in tl for r in RUG):
-            x["_s"] += 20
+            x["_s"] += 4
             if any(c in tl for c in CONF):
                 x["_s"] += 6
         if "«" in x["titre"] or "\"" in x["titre"]:
             x["_s"] += 2  # une citation dans le titre = matière à citation choc
     unique = [x for x in unique if x["_n"] >= 1]
-    unique = [x for x in unique if any(r in (x["titre"] + " " + x["extrait"]).lower() for r in RUG)]  # niche : rugby uniquement
     unique.sort(key=lambda x: -x["_s"])
     global POOL
     POOL = unique
@@ -308,8 +319,10 @@ last = "aucun sujet"
 for tentative in range(6):
     DOC = json.dumps(ITEMS, ensure_ascii=False)
     P1 = f"""Nous sommes le {now.strftime('%d/%m/%Y à %Hh%M')} (heure de Paris). Tu es rédacteur pour « Décryptage Express », média français de polémiques du sport français.
+Tendances de recherche Google France, par volume décroissant (volume, requête) : {TOP[:25]}
+Prends dans l'ordre la première tendance SPORT (la plus recherchée) qui n'a pas déjà été traitée et qui a des articles ci-dessous.
 Articles trouvés par la veille ({FEN}) :\n{DOC}
-Choisis la polémique, déclaration, affaire ou décision la plus forte concernant le rugby (joueurs, clubs, instances), reprise par AU MOINS DEUX médias différents. NICHE UNIQUE : le RUGBY, surtout le XV de France (stars en conflit, citation choc, injustice, polémique, décision). Choisis uniquement un sujet de rugby ; si plusieurs, le plus fort. Aucun autre sport, aucun artiste, rappeur, influenceur ni people. S'il n'y a vraiment aucun sujet de rugby exploitable, réponds skip.
+Choisis la polémique, déclaration, affaire ou décision la plus forte concernant une PERSONNALITÉ POPULAIRE DU SPORT (star, champion, entraîneur, club majeur : football, rugby, tennis, cyclisme, basket, handball, judo, etc.), reprise par AU MOINS DEUX médias différents. Privilégie les sujets qui montent en ce moment (mots tendance) et les stars que le grand public connaît. Tous sports acceptés. Aucun artiste, rappeur, influenceur ni people hors sport. S'il n'y a vraiment aucun sujet exploitable, réponds skip.
 Évite ces sujets déjà traités ou déjà écartés : {DEJA_LABEL}; {'; '.join(exclus) or 'aucun'}.
 Réponds UNIQUEMENT en JSON : {{"status":"ok","sujet":"titre court du sujet","mots_cles":["4 à 6 mots distinctifs du sujet (noms propres, club) tels qu'ils apparaissent dans les titres"]}} ou {{"status":"skip","why":"..."}}."""
     b0 = None
@@ -340,11 +353,11 @@ Réponds UNIQUEMENT en JSON : {{"status":"ok","sujet":"titre court du sujet","mo
         exclus.append(sujet); last = f"moins de 2 articles lisibles ({len(textes)})"; print("écarté :", last); continue
     print("articles lus :", [(t["media"], len(t["texte"])) for t in textes])
     SRC = json.dumps(textes, ensure_ascii=False)
-    P2 = f"""Tu es journaliste vérificateur et rédacteur pour « Décryptage Express » (Short de 20 secondes). Sujet : {sujet}.
+    P2 = f"""Tu es journaliste vérificateur et rédacteur pour « Décryptage Express » (Short de 22 secondes MAXIMUM). Sujet : {sujet}.
 Voici le contenu réel des articles : {SRC}
 Étape 1 : liste les FAITS PRÉCIS (qui, quoi, quand, chiffres, citations attribuées, décisions, enjeux) écrits dans AU MOINS DEUX articles de médias différents. Il en faut au moins 4 qui apportent une vraie information. Si les articles sont trop vagues pour cela, réponds {{"status":"skip","why":"trop vague"}}.
-Étape 2 : écris la voix off de 50 à 58 mots (jamais plus de 60), tutoiement, phrases courtes, avec CETTE structure :
- 1) accroche forte avec l'information centrale ; 2) deux ou trois faits précis (noms, chiffres, dates) dont, quand les articles en contiennent une, UNE CITATION CHOC entre guillemets attribuée à son auteur (« selon », « affirme », « dénonce ») ; 3) LE DÉCRYPTAGE : une ou deux phrases qui expliquent l'enjeu, ce que ça change ou ce qui peut se passer ensuite, uniquement déduit des articles ; 4) une question courte qui OPPOSE DEUX CAMPS, de préférence sous une de ces formes : « Scandale ou choix justifié ? », « Qui a raison ? », « Injustice ou mérité ? » (adapte les deux termes au sujet) ; 5) EXACTEMENT « Dis-le en commentaire et abonne-toi ! ».
+Étape 2 : écris la voix off de 36 à 42 mots (jamais plus de 44), tutoiement, phrases courtes, avec CETTE structure :
+ 1) accroche forte avec l'information centrale ; 2) deux faits précis (noms, chiffres, dates) dont, quand les articles en contiennent une, UNE CITATION CHOC entre guillemets attribuée à son auteur (« selon », « affirme », « dénonce ») ; 3) LE DÉCRYPTAGE : une ou deux phrases qui expliquent l'enjeu, ce que ça change ou ce qui peut se passer ensuite, uniquement déduit des articles ; 4) une question courte qui OPPOSE DEUX CAMPS, de préférence sous une de ces formes : « Scandale ou choix justifié ? », « Qui a raison ? », « Injustice ou mérité ? » (adapte les deux termes au sujet) ; 5) EXACTEMENT « Dis-le en commentaire et abonne-toi ! ».
 Aucun fait, chiffre ou nom absent des articles. Pas de phrase creuse ni de remplissage.
 Étape 3 : métadonnées. Réponds UNIQUEMENT en JSON :
 {{"status":"ok","sujet":"{sujet}","faits":["..."],"voix":"...","chips":["une étiquette MAJUSCULES de 22 caractères max par phrase de la voix, dans l'ordre"],
@@ -363,10 +376,10 @@ Aucun fait, chiffre ou nom absent des articles. Pas de phrase creuse ni de rempl
         exclus.append(sujet); last = (b or {}).get("why") or "réponse invalide"; print("écarté :", last); continue
     v = (b.get("voix") or "").strip()
     nb = len(v.split())
-    for _ in range(2):  # trop long pour un Short de 26 s : le modèle condense en gardant l'essentiel
-        if nb <= 60:
+    for _ in range(2):  # trop long pour un Short de 22 s : le modèle condense en gardant l'essentiel
+        if nb <= 44:
             break
-        P4 = f"""Condense cette voix off de Short à 50-58 mots MAXIMUM (elle en compte {nb}). Garde : l'accroche, les 2 faits les plus forts avec leurs chiffres et noms, UNE phrase de décryptage (enjeu), la question, et finis EXACTEMENT par « Dis-le en commentaire et abonne-toi ! ». N'ajoute aucun fait nouveau.
+        P4 = f"""Condense cette voix off de Short à 36-42 mots MAXIMUM (elle en compte {nb}). Garde : l'accroche, les 2 faits les plus forts avec leurs chiffres et noms, UNE phrase de décryptage (enjeu), la question, et finis EXACTEMENT par « Dis-le en commentaire et abonne-toi ! ». N'ajoute aucun fait nouveau.
 Voix : {v}
 Réponds UNIQUEMENT en JSON : {{"voix":"...","chips":["une étiquette MAJUSCULES de 22 caractères max par phrase, dans l'ordre"]}}"""
         r2 = jparse(llm(P4)) or {}
@@ -375,7 +388,7 @@ Réponds UNIQUEMENT en JSON : {{"voix":"...","chips":["une étiquette MAJUSCULES
             b["voix"] = v
             if r2.get("chips"):
                 b["chips"] = r2["chips"]
-    if not 50 <= nb <= 68 or not v.endswith("abonne-toi !") or len(b.get("faits") or []) < 4:
+    if not 32 <= nb <= 46 or not v.endswith("abonne-toi !") or len(b.get("faits") or []) < 4:
         exclus.append(sujet); last = f"voix invalide ({nb} mots, {len(b.get('faits') or [])} faits)"; print("écarté :", last); continue
     corpus = re.sub(r"\s+", " ", (SRC + DOC).lower().replace("’", "'")) + " franceinfo rmc sport lequipe l'équipe le monde le parisien eurosport ouest-france yahoo"
     sans_tete = re.sub(r"(^|[.!?]\s+)\S+", r"\1", v)
