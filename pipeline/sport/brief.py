@@ -1,12 +1,10 @@
 #!/usr/bin/env python3
-"""Veille + rédaction sans DeepSeek : le script lit des flux RSS de médias (Google Actualités, L'Équipe, RMC Sport, Le Monde, franceinfo...),
-puis DeepSeek (via GitHub Models, gratuit, jeton GITHUB_TOKEN fourni par GitHub Actions, aucune clé à créer) rédige.
+"""Veille rugby et rédaction via modèles gratuits, avec secours local sur GitHub Actions.
 Règle absolue : on ne publie que si le sujet apparaît chez au moins 2 médias distincts ET si une seconde vérification passe,
 uniquement à partir des extraits fournis (rien d'inventé). Sortie : brief.json."""
 import json, os, re, sys, time, datetime as dt, urllib.request, urllib.error, urllib.parse, xml.etree.ElementTree as ET
 
-KEY = os.environ.get("GITHUB_TOKEN", "")
-MODELS = [os.environ.get("LLM_MODEL", "deepseek/DeepSeek-V3-0324"), "meta/Llama-3.3-70B-Instruct"]
+import functools, subprocess
 FEN = os.environ.get("FENETRE", "des dernières 24 heures")
 HERE = os.path.dirname(os.path.abspath(__file__))
 HIST = os.path.join(HERE, "..", "..", "sport_history.json")
@@ -147,34 +145,117 @@ def veille():
     return out
 
 
+LOCAL_MODEL = "qwen3:4b"
+DEADLINE = None
+
+
+def remaining(limit):
+    seconds = DEADLINE - time.monotonic()
+    if seconds < 1:
+        raise TimeoutError("budget de rédaction épuisé")
+    return min(limit, seconds)
+
+
+def request_json(url, payload=None, headers=None, timeout=60):
+    data = json.dumps(payload).encode() if payload is not None else None
+    req = urllib.request.Request(url, data, {"Content-Type": "application/json", **(headers or {})})
+    with urllib.request.urlopen(req, timeout=remaining(timeout)) as response:
+        return json.load(response)
+
+
+@functools.lru_cache(maxsize=1)
+def free_models():
+    try:
+        catalog = request_json("https://openrouter.ai/api/v1/models", timeout=10)
+        ids = set()
+        for row in catalog["data"]:
+            model = row.get("id", "")
+            prices = row.get("pricing") or {}
+            if (model.endswith(":free") and model.startswith(("deepseek/", "qwen/", "prime-intellect/intellect-4:"))
+                    and all(str(prices.get(k)) == "0" for k in ("prompt", "completion"))):
+                ids.add(model)
+        return [next(m for m in sorted(ids) if m.startswith(prefix))
+                for prefix in ("deepseek/", "qwen/", "prime-intellect/")
+                if any(m.startswith(prefix) for m in ids)]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as err:
+        print("Catalogue OpenRouter indisponible", type(err).__name__)
+        return []
+
+
+@functools.lru_cache(maxsize=1)
+def local_endpoint():
+    # Un seul conteneur par runner éphémère, sans volume ni secrets du workflow.
+    if os.getenv("GITHUB_ACTIONS") != "true" or os.getenv("RUNNER_ENVIRONMENT") != "github-hosted":
+        return None
+    name = "de-rugby-ollama"
+    def docker(*args, timeout=15):
+        return subprocess.check_output(["docker", *args], timeout=remaining(timeout),
+                                       stderr=subprocess.DEVNULL, text=True).strip()
+
+    if subprocess.run(["docker", "inspect", name], capture_output=True, timeout=remaining(10)).returncode:
+        docker("run", "-d", "--name", name, "-p", "127.0.0.1::11434",
+               "ollama/ollama@sha256:151985a4d3005beb98698707ed1b55f71b891cf339c8af3e8917e63e52694931", timeout=240)
+    port = int(docker("port", name, "11434/tcp").split(":")[-1])
+    url = f"http://127.0.0.1:{port}/api"
+    for _ in range(20):
+        try:
+            tags = request_json(url + "/tags", timeout=3)
+            break
+        except OSError:
+            time.sleep(1)
+    else:
+        raise TimeoutError("Ollama indisponible")
+    if not any(item["name"] == LOCAL_MODEL for item in tags["models"]):
+        docker("exec", name, "ollama", "pull", LOCAL_MODEL, timeout=360)
+    return url + "/chat"
+
+
+FAILED = set()
+
+
 def llm(prompt):
-    """Chaîne gratuite : OpenRouter (DeepSeek / Qwen) si la clé OPENROUTER_API_KEY existe, puis Pollinations (sans clé)."""
-    cibles = []
-    ork = os.environ.get("OPENROUTER_API_KEY")
-    if ork:
-        for m in ("deepseek/deepseek-chat-v3-0324:free", "qwen/qwen-2.5-72b-instruct:free", "meta-llama/llama-3.3-70b-instruct:free"):
-            cibles.append(("https://openrouter.ai/api/v1/chat/completions", m, {"Authorization": f"Bearer {ork}"}))
-    for m in ("openai-fast", "openai"):
-        cibles.append(("https://text.pollinations.ai/openai", m, {}))
-    for url, m, hdr in cibles:
-        body = {"model": m, "messages": [{"role": "user", "content": prompt}], "temperature": 0.4, "max_tokens": 3500}
-        for attempt in range(3):
-            try:
-                req = urllib.request.Request(url, json.dumps(body).encode(), {"Content-Type": "application/json", "User-Agent": "Mozilla/5.0", **hdr})
-                with urllib.request.urlopen(req, timeout=240) as r:
-                    raw = r.read()
-                try:
-                    out = json.loads(raw)["choices"][0]["message"]["content"]
-                    if out and out.strip():
-                        print("modèle :", url[8:28], m); return out
-                except Exception:
-                    pass
-                print("réponse inattendue", m, raw[:200]); time.sleep(10)
-            except urllib.error.HTTPError as e:
-                print("LLM", m, e.code, e.read()[:200])
-                time.sleep(20 * (attempt + 1))
-            except Exception as e:
-                print("LLM erreur", m, e); time.sleep(10)
+    global DEADLINE
+    if DEADLINE is None:
+        DEADLINE = time.monotonic() + 1200
+    messages = [{"role": "user", "content": prompt}]
+    key = os.getenv("OPENROUTER_API_KEY")
+    targets = [("https://openrouter.ai/api/v1/chat/completions", m)
+               for m in (free_models() if key else [])]
+    targets.extend(("https://text.pollinations.ai/openai", m) for m in ("openai-fast", "openai"))
+    targets.append((None, LOCAL_MODEL))
+    for url, model in targets:
+        if model in FAILED:
+            continue
+        try:
+            if url is None:
+                endpoint = local_endpoint()
+                if not endpoint:
+                    continue
+                reply = request_json(endpoint, {
+                    "model": model, "messages": messages, "stream": False, "think": False,
+                    "format": "json", "options": {"temperature": 0.3, "num_ctx": 12288, "num_predict": 2000},
+                }, timeout=600)
+                out = reply["message"]["content"]
+            else:
+                auth = {"Authorization": f"Bearer {key}"} if model.endswith(":free") else {}
+                reply = request_json(url, {"model": model, "messages": messages,
+                                           "temperature": 0.4, "max_tokens": 3500}, auth)
+                out = reply["choices"][0]["message"]["content"]
+            obj = jparse(out)
+            if prompt.startswith("Condense"):
+                valid = obj and isinstance(obj.get("voix"), str)
+            else:
+                valid = obj and (obj.get("status") == "skip" or
+                                 (obj.get("status") == "ok" and isinstance(obj.get("sujet"), str)
+                                  and obj["sujet"].strip()))
+            if valid:
+                print("modèle :", model)
+                return out
+            print("Réponse JSON inutilisable", model)
+        except (OSError, ValueError, LookupError, TypeError, AttributeError, subprocess.SubprocessError) as err:
+            print("LLM", model, type(err).__name__, getattr(err, "code", ""))
+        FAILED.add(model)
+    print("::warning::Aucun modèle disponible pour la rédaction rugby")
     skip("aucun modèle disponible")
 
 
@@ -190,7 +271,6 @@ def jparse(t):
     return None
 
 
-KEY = "x"
 hist = json.load(open(HIST)) if os.path.exists(HIST) else []
 deja = [h.get("sujet", "") for h in hist[-60:] if h.get("sujet")]
 ITEMS = veille()
