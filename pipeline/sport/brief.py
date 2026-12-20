@@ -367,6 +367,15 @@ Réponds UNIQUEMENT en JSON : {{"status":"ok","sujet":"titre court du sujet","mo
         if len(textes) >= 5:
             break
     if len(textes) < 2:
+        # Les sites refusent souvent la lecture complète : repli sur les titres et extraits (RSS) d'au moins 2 médias différents.
+        vus2, textes = set(), []
+        for x in lies:
+            if x["media"] not in vus2:
+                vus2.add(x["media"]); textes.append({"media": x["media"], "titre": x["titre"], "texte": (x["titre"] + ". " + x.get("extrait", "")).strip()})
+            if len(textes) >= 5:
+                break
+        print("repli sur titres et extraits :", [t["media"] for t in textes])
+    if len(textes) < 2:
         exclus.append(sujet); last = f"moins de 2 articles lisibles ({len(textes)})"; print("écarté :", last); continue
     print("articles lus :", [(t["media"], len(t["texte"])) for t in textes])
     SRC = json.dumps(textes, ensure_ascii=False)
