@@ -255,6 +255,8 @@ def llm(prompt):
             obj = jparse(out)
             if prompt.startswith("Condense"):
                 valid = obj and isinstance(obj.get("voix"), str)
+            elif prompt.startswith("Tendances"):
+                valid = obj and isinstance(obj.get("sport"), list)
             else:
                 valid = obj and (obj.get("status") == "skip" or
                                  (obj.get("status") == "ok" and isinstance(obj.get("sujet"), str)
@@ -314,6 +316,19 @@ def texte_article(u):
 
 
 DEJA_LABEL = "; ".join(deja)
+if os.environ.get("MODE") == "plan":
+    # Veille de 24 h : on garde TOUTES les tendances sport de la page, dans l'ordre du volume de recherche, sans celles déjà traitées.
+    cand = [t for _, t in TOP]
+    rep = jparse(llm("Tendances Google France (par volume décroissant) : " + json.dumps(cand, ensure_ascii=False)
+        + "\nGarde uniquement celles qui concernent le SPORT (matchs, joueurs, équipes, compétitions, sportifs). Réponds UNIQUEMENT en JSON : "
+        + '{"sport":["titre exact de la tendance", "..."]} dans le même ordre.'))
+    gardes = [t for t in (rep or {}).get("sport", []) if t in cand]
+    neufs = [t for t in gardes if not any(len(mots(t) & mots(d)) >= 2 for d in deja)]
+    if not neufs:
+        skip("aucune nouvelle tendance sport")
+    json.dump({"jour": now.strftime("%Y-%m-%d"), "sujets": neufs}, open("plan_jour.json", "w"), ensure_ascii=False, indent=1)
+    print("plan du jour :", len(neufs), "sujets")
+    sys.exit(0)
 exclus = []
 last = "aucun sujet"
 for tentative in range(6):
@@ -326,10 +341,12 @@ Choisis la polémique, déclaration, affaire ou décision la plus forte concerna
 Évite ces sujets déjà traités ou déjà écartés : {DEJA_LABEL}; {'; '.join(exclus) or 'aucun'}.
 Réponds UNIQUEMENT en JSON : {{"status":"ok","sujet":"titre court du sujet","mots_cles":["4 à 6 mots distinctifs du sujet (noms propres, club) tels qu'ils apparaissent dans les titres"]}} ou {{"status":"skip","why":"..."}}."""
     b0 = None
+    if os.environ.get("SUJET"):
+        b0 = {"status": "ok", "sujet": os.environ["SUJET"], "mots_cles": []}
     for _ in range(3):
-        b0 = jparse(llm(P1))
         if b0:
             break
+        b0 = jparse(llm(P1))
     if not b0 or b0.get("status") != "ok":
         last = (b0 or {}).get("why") or "pas de sujet exploitable"; break
     sujet = b0["sujet"]

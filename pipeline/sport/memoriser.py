@@ -6,5 +6,5 @@ st["tries"] = st.get("tries", 0) + 1
 st["done"] = pub > 0 or st["tries"] >= 3
 st["publiees"] = pub
 e[os.environ["CLE"]] = st
-e = dict(sorted(e.items())[-40:])
+e = dict(sorted(e.items())[-150:])
 json.dump(e, open("sport_state.json", "w"), indent=1)

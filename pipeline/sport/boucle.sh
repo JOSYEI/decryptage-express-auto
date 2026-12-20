@@ -10,10 +10,17 @@ while true; do
   SORTIE=$(python3 pipeline/sport/porte.py)
   GO=$(echo "$SORTIE" | sed -n 's/^go=//p'); export FENETRE=$(echo "$SORTIE" | sed -n 's/^fenetre=//p')
   CLE=$(echo "$SORTIE" | sed -n 's/^cle=//p'); export SLOTS=$(echo "$SORTIE" | sed -n 's/^slots=//p')
+  export SUJET=$(echo "$SORTIE" | sed -n 's/^sujet=//p')
   if [ "$GO" = "true" ]; then
-    echo "== Bloc $CLE : veille $FENETRE, créneaux $SLOTS"
+    echo "== Bloc $CLE : veille $FENETRE, créneaux $SLOTS, sujet $SUJET"
     rm -f work/pub_count
-    bash pipeline/sport/produire.sh
+    if [[ "$CLE" == *-plan ]]; then
+      mkdir -p work; rm -f work/plan_jour.json
+      (cd work && MODE=plan python3 ../pipeline/sport/brief.py)
+      if [ -f work/plan_jour.json ]; then cp work/plan_jour.json plan_jour.json; git add plan_jour.json; git commit -qm "Plan du jour"; echo 1 > work/pub_count; fi
+    else
+      bash pipeline/sport/produire.sh
+    fi
     if [ "$CLE" != "forcer" ]; then
       CLE="$CLE" python3 pipeline/sport/memoriser.py
       git add sport_state.json && git commit -qm "État Short sport" || true
