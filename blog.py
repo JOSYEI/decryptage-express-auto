@@ -57,10 +57,26 @@ footer{text-align:center;color:#6f88b8;padding:40px 5vw;border-top:1px solid #ff
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.reveal{opacity:1;transform:none}}"""
 JS = "<script>const o=new IntersectionObserver(e=>e.forEach(x=>x.isIntersecting&&x.target.classList.add('on')),{threshold:.12});document.querySelectorAll('.reveal').forEach(e=>o.observe(e))</script>"
 netlinks = lambda: "".join(f'<a class="net" style="--c:{c}" href="{u}" target="_blank" rel="noopener">{n}</a>' for n, u, c in NET)
+LD = json.dumps({
+    "@context": "https://schema.org",
+    "@type": ["NewsMediaOrganization", "LocalBusiness"],
+    "name": "Décryptage Express",
+    "url": BASE,
+    "logo": BASE + "/assets/logo.jpg",
+    "image": BASE + "/assets/logo.jpg",
+    "description": "Toute l'actu du sport décryptée simplement, sans blabla. Foot, rugby, tennis, basket, natation, F1.",
+    "email": "contact@decryptageexpress.com",
+    "telephone": "+33759168260",
+    "address": {"@type": "PostalAddress", "streetAddress": "5 Bd Gambetta", "postalCode": "86500", "addressLocality": "Montmorillon", "addressCountry": "FR"},
+    "areaServed": {"@type": "Country", "name": "France"},
+    "sameAs": [u for _, u, _ in NET] + ["https://www.tiktok.com/@decryptageexpress", "https://x.com/Decryptagesport"],
+}, ensure_ascii=False)
+
+
 def shell(title, desc, canon, body, root):
     return f"""<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{esc(title)}</title>
 <meta name="description" content="{esc(desc[:155])}"><link rel="canonical" href="{canon}"><link rel="icon" href="{root}assets/logo.jpg"><meta property="og:title" content="{esc(title)}"><meta property="og:image" content="{BASE}/assets/logo.jpg">
-<link rel="alternate" type="application/rss+xml" href="{root}feed.xml"><style>{CSS}</style></head><body><div class="bg"></div>
+<link rel="alternate" type="application/rss+xml" href="{root}feed.xml"><script type="application/ld+json">{LD}</script><style>{CSS}</style></head><body><div class="bg"></div>
 <header><a class="brand" href="{root}"><img src="{root}assets/logo.jpg" alt="">Décryptage Express</a><nav class="nets">{netlinks()}</nav></header><main>{body}</main>
 <section class="card reveal" style="text-align:center"><h2>Ton avis compte</h2><p>Tu aimes Décryptage Express ? Laisse-nous un avis sur Google.</p><p><a class="net" style="--c:#fbbc05" href="https://g.page/r/CeRAGS6flYmtEBM/review" target="_blank" rel="noopener">⭐ Laisser un avis sur Google</a></p></section><footer>© 2026 Décryptage Express · Toute l'actu du sport décryptée chaque jour · Contenu réalisé avec l'aide de l'IA</footer>{JS}</body></html>"""
 
