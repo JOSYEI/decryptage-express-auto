@@ -4,7 +4,7 @@ Règle absolue : on ne publie que si le sujet apparaît chez au moins 2 médias 
 uniquement à partir des extraits fournis (rien d'inventé). Sortie : brief.json."""
 import json, os, re, sys, time, datetime as dt, urllib.request, urllib.error, urllib.parse, xml.etree.ElementTree as ET
 
-import functools, subprocess
+import difflib, functools, subprocess, unicodedata
 FEN = os.environ.get("FENETRE", "des dernières 24 heures")
 HERE = os.path.dirname(os.path.abspath(__file__))
 HIST = os.path.join(HERE, "..", "..", "sport_history.json")
@@ -36,8 +36,8 @@ FEEDS = [
     "https://www.liberation.fr/arc/outboundfeeds/rss-all/category/sports/?outputType=xml",
     "https://rmcsport.bfmtv.com/rss/football/",
     "https://news.google.com/rss/search?q=XV+de+France+polémique+OR+clash+OR+dénonce+when:1d&hl=fr&gl=FR&ceid=FR:fr",
-    "https://news.google.com/rss/search?q=rugby+Ramos+OR+Dupont+OR+Marchand+OR+Etzebeth+OR+Bielle-Biarrey+when:1d&hl=fr&gl=FR&ceid=FR:fr",
-    "https://news.google.com/rss/search?q=World+Rugby+OR+Six+Nations+OR+Springboks+polémique+when:1d&hl=fr&gl=FR&ceid=FR:fr",
+    "https://news.google.com/rss/search?q=tennis+OR+Formule+1+OR+basket+polémique+when:1d&hl=fr&gl=FR&ceid=FR:fr",
+    "https://news.google.com/rss/search?q=F1+OR+tennis+OR+basket+OR+cyclisme+polémique+when:1d&hl=fr&gl=FR&ceid=FR:fr",
     "https://www.bing.com/news/search?q=XV+de+France+polémique&format=rss&setlang=fr",
 ]
 TENDANCES = "https://trends.google.fr/trending/rss?geo=FR"
@@ -73,6 +73,17 @@ STOP = set("pour dans avec cette sont plus tout mais être avoir leur leurs entr
 
 def mots(t):
     return {w for w in re.findall(r"[a-zàâçéèêëîïôûùüÿ0-9]{4,}", t.lower()) if w not in STOP}
+
+
+def plat(t):
+    t = unicodedata.normalize("NFD", (t or "").lower())
+    return re.sub(r"[^a-z0-9 ]+", " ", "".join(c for c in t if unicodedata.category(c) != "Mn"))
+
+
+def meme_titre(a, b):
+    """Un petit modèle recopie rarement un titre au caractère près : on tolère casse, accents et ponctuation."""
+    a, b = plat(a).strip(), plat(b).strip()
+    return bool(a and b) and (a == b or difflib.SequenceMatcher(None, a, b).ratio() >= 0.75)
 
 
 POOL = []
@@ -129,15 +140,7 @@ def veille():
     for x in unique:
         if any(f in (x["titre"] + " ").lower() for f in FR):
             x["_s"] += 6
-    # Analyse des vues (déc. 2026) : XV de France + stars en conflit + citation choc = le meilleur format
-    RUG = ("xv de france", "rugby", "top 14", "world rugby", "dupont", "ramos", "etzebeth", "bielle-biarrey", "lartot", "marchand", "alldritt", "jalibert", "ntamack", "galthié", "springboks", "all blacks", "six nations", "barrett", "mauvaka", "penaud")
-    CONF = ("clash", "accroch", "dénonce", "vaste blague", "scandale", "réplique", "tacle", "attaque", "critique", "colère", "injust", "polémique", "tension")
     for x in unique:
-        tl = (x["titre"] + " " + x["extrait"]).lower()
-        if any(r in tl for r in RUG):
-            x["_s"] += 4
-            if any(c in tl for c in CONF):
-                x["_s"] += 6
         if "«" in x["titre"] or "\"" in x["titre"]:
             x["_s"] += 2  # une citation dans le titre = matière à citation choc
     unique = [x for x in unique if x["_n"] >= 1]
@@ -230,6 +233,8 @@ def llm(prompt):
         DEADLINE = time.monotonic() + 1200
     messages = [{"role": "user", "content": prompt}]
     key = os.getenv("OPENROUTER_API_KEY")
+    if not key:
+        print("OpenRouter : clé absente, seuls Pollinations et le modèle local sont tentés")
     targets = [("https://openrouter.ai/api/v1/chat/completions", m)
                for m in (free_models() if key else [])]
     targets.extend(("https://text.pollinations.ai/openai", m) for m in ("openai-fast", "openai"))
@@ -266,9 +271,11 @@ def llm(prompt):
                 return out
             print("Réponse JSON inutilisable", model)
         except (OSError, ValueError, LookupError, TypeError, AttributeError, subprocess.SubprocessError) as err:
-            print("LLM", model, type(err).__name__, getattr(err, "code", ""))
+            code = getattr(err, "code", "")
+            print("LLM", model, type(err).__name__, code,
+                  "— paiement requis, fournisseur écarté" if code == 402 else "")
         FAILED.add(model)
-    print("::warning::Aucun modèle disponible pour la rédaction rugby")
+    print("::warning::Aucun modèle disponible pour la rédaction sport")
     skip("aucun modèle disponible")
 
 
@@ -322,11 +329,24 @@ if os.environ.get("MODE") == "plan":
     rep = jparse(llm("Tendances Google France (par volume décroissant) : " + json.dumps(cand, ensure_ascii=False)
         + "\nGarde uniquement celles qui concernent le SPORT (matchs, joueurs, équipes, compétitions, sportifs). Réponds UNIQUEMENT en JSON : "
         + '{"sport":["titre exact de la tendance", "..."]} dans le même ordre.'))
-    gardes = [t for t in (rep or {}).get("sport", []) if t in cand]
+    demandes = (rep or {}).get("sport") or []
+    gardes = [t for t in cand if any(meme_titre(t, d) for d in demandes)]
     neufs = [t for t in gardes if not any(len(mots(t) & mots(d)) >= 2 for d in deja)]
     if not neufs:
+        # Tendances inexploitables (page vide, modèle muet, tout déjà traité) : on planifie avec les
+        # meilleurs sujets de la presse plutôt que de perdre la journée entière.
+        for x in POOL:
+            if any(len(x["_m"] & mots(d)) >= 2 for d in deja + neufs):
+                continue
+            neufs.append(x["titre"][:120])
+            if len(neufs) >= 6:
+                break
+        print("repli presse pour le plan :", neufs)
+    if not neufs:
         skip("aucune nouvelle tendance sport")
-    json.dump({"jour": now.strftime("%Y-%m-%d"), "sujets": neufs}, open("plan_jour.json", "w"), ensure_ascii=False, indent=1)
+    neufs = neufs[:6]
+    json.dump({"jour": now.strftime("%Y-%m-%d"), "heure": now.strftime("%H:%M"), "sujets": neufs},
+              open("plan_jour.json", "w"), ensure_ascii=False, indent=1)
     print("plan du jour :", len(neufs), "sujets")
     sys.exit(0)
 exclus = []
