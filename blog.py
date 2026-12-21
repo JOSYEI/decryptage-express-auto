@@ -64,9 +64,32 @@ def shell(title, desc, canon, body, root):
 <header><a class="brand" href="{root}"><img src="{root}assets/logo.jpg" alt="">Décryptage Express</a><nav class="nets">{netlinks()}</nav></header><main>{body}</main>
 <section class="card reveal" style="text-align:center"><h2>Ton avis compte</h2><p>Tu aimes Décryptage Express ? Laisse-nous un avis sur Google.</p><p><a class="net" style="--c:#fbbc05" href="https://g.page/r/CeRAGS6flYmtEBM/review" target="_blank" rel="noopener">⭐ Laisser un avis sur Google</a></p></section><footer>© 2026 Décryptage Express · Toute l'actu du sport décryptée chaque jour · Contenu réalisé avec l'aide de l'IA</footer>{JS}</body></html>"""
 
+def add_short(D, m):
+    """Un Short devient un article : intro factuelle, points clés, question finale."""
+    b = re.search(r"(\d{4})(\d{2})(\d{2})-\d{4}", os.path.basename(D))
+    day = f"{b.group(1)}-{b.group(2)}-{b.group(3)}" if b else datetime.date.today().isoformat()
+    title = m["title"].split(" | ")[0].strip()
+    slug = day + "-" + re.sub(r"[^a-z0-9]+", "-", norm(title))[:50].strip("-")
+    blocs = [l.strip() for l in m.get("description", "").split("\n#")[0].split("\n") if l.strip()]
+    intro = blocs[0] if blocs else title
+    puces = [l for l in blocs[1:] if l.startswith("•")]
+    q = re.search(r"([^.!?]*\?)", intro)
+    question = q.group(1).strip() if q else ""
+    if question:
+        intro = re.sub(r"\s*Dis-le en commentaire.*$", "", intro.replace(question, "")).strip()
+    parts = [intro]
+    if puces: parts.append("📌 Ce qu'il faut retenir\n" + "\n".join(puces))
+    if question: parts.append("💬 Et toi, qu'en penses-tu ?\n" + question)
+    os.makedirs("docs/data", exist_ok=True)
+    json.dump({"slug": slug, "title": title, "full_title": m["title"], "date": day,
+               "desc": "\n\n".join(parts), "yt": None},
+              open(f"docs/data/{slug}.json", "w", encoding="utf-8"), ensure_ascii=False)
+    print("fiche blog :", slug)
+
+
 def add(D):
     m = json.load(open(os.path.join(D, "meta.json")))
-    if m.get("mode") != "long": return
+    if m.get("mode") != "long": return add_short(D, m)
     day = re.search(r"(\d{4}-\d{2}-\d{2})", D).group(1)
     title = m["title"].split(" | ")[0].strip()
     slug = day + "-" + re.sub(r"[^a-z0-9]+", "-", norm(title))[:50].strip("-")

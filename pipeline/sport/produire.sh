@@ -26,7 +26,8 @@ for SA in ${SLOTS//,/ }; do
       '{full:$full, ig_metricool:true, skip_youtube:$skip, mode:"short", video_url:$v, cover_url:$c, title:$m[0].title, description:$m[0].description, tags:$m[0].tags, fb_text:($m[0].description[0:2000]), ig_text:"", pinned_comment:$m[0].pinned_comment}' \
       | curl -sS -X POST -H "Content-Type: application/json" -d @- "$HOOK"
   fi
-  git add sport_history.json used_images.json 2>/dev/null || true
+  python3 blog.py "$D" >/dev/null 2>&1 || echo "blog non mis à jour"
+  git add sport_history.json used_images.json docs 2>/dev/null || true
   git commit -m "Journal Short sport" || true
   git pull --rebase -q || true; git push || true
 done

@@ -40,6 +40,7 @@ Tous les workflows de production sont **actifs** dans le dépôt. Vérifié le 2
 | `presentation.yml` | manuel | Vidéo de présentation de la chaîne | actif |
 | `programme.yml` | — | Programmation Facebook/Instagram depuis `planning.json` | actif |
 | `blog.yml` — « Blog (articles + vidéos YouTube intégrées) » | cron | Génère le blog dans `docs/` | actif |
+| Blog depuis les Shorts | à chaque publication (`produire.sh`) | `blog.py <dossier>` crée une fiche `docs/data/` + la page article, puis reconstruit l'accueil | actif |
 | `bilan.yml` | cron | Bilan analytics quotidien | actif |
 | `daily.yml.disabled`, `long.yml.disabled` | — | Désactivés volontairement | ne pas réactiver sans accord |
 
