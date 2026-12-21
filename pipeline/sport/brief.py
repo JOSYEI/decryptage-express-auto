@@ -224,7 +224,7 @@ def local_endpoint():
     return url + "/chat"
 
 
-FAILED = set()
+FAILED = {}   # modèle -> nombre d'échecs (un plantage isolé ne doit pas tout bloquer)
 
 
 def llm(prompt):
@@ -240,7 +240,7 @@ def llm(prompt):
     targets.extend(("https://text.pollinations.ai/openai", m) for m in ("openai-fast", "openai"))
     targets.append((None, LOCAL_MODEL))
     for url, model in targets:
-        if model in FAILED:
+        if FAILED.get(model, 0) >= 3:
             continue
         try:
             if url is None:
@@ -273,8 +273,11 @@ def llm(prompt):
         except (OSError, ValueError, LookupError, TypeError, AttributeError, subprocess.SubprocessError) as err:
             code = getattr(err, "code", "")
             print("LLM", model, type(err).__name__, code,
-                  "— paiement requis, fournisseur écarté" if code == 402 else "")
-        FAILED.add(model)
+                  "— paiement requis" if code == 402 else "")
+            if code in (402, 404):
+                FAILED[model] = 3
+                continue
+        FAILED[model] = FAILED.get(model, 0) + 1
     print("::warning::Aucun modèle disponible pour la rédaction sport")
     skip("aucun modèle disponible")
 
