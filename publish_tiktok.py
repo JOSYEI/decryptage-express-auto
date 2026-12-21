@@ -9,7 +9,7 @@ CHANNEL = os.environ.get("BUFFER_TIKTOK_CHANNEL_ID", "6af07cd762b70b94b0be78e0")
 if not KEY: print("TikTok direct non configure"); sys.exit(3)
 m = json.load(open(f"{D}/meta.json"))
 body = m["description"].split("📝 LE RÉSUMÉ")[0].split("🔑 MOTS-CLÉS")[0].strip()
-tags = " ".join(["#IA", "#DécryptageExpress"] + [t for t in re.findall(r"#\w+", m["description"]) if t.lower() not in ("#ia", "#décryptageexpress", "#shorts")][:3])
+tags = " ".join(["#Sport", "#DécryptageExpress"] + [t for t in re.findall(r"#\w+", m["description"]) if t.lower() not in ("#sport", "#décryptageexpress", "#shorts")][:3])
 text = (body[:2200 - len(tags) - 2].rstrip() + "\n\n" + tags)
 title = m["title"][:90]
 title = re.sub(r"(\s+(du|de|la|le|des|un|et|#))+$", "", title).rstrip(" ,;:#-–")
