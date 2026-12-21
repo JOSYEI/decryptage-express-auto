@@ -72,6 +72,15 @@ FALLBACK = ["Stade_de_France", "Parc_des_Princes", "Stade_Vélodrome", "Roland-G
             "Stade_Pierre-Mauroy", "Allianz_Riviera", "Groupama_Stadium", "Stade_Geoffroy-Guichard", "Stade_de_la_Beaujoire", "Stade_Bollaert-Delelis"]
 os.makedirs("imgs", exist_ok=True)
 
+JUNK = re.compile(r"logo|map|diagram|flag|seal|coat[ _]of[ _]arms|chart|icon|signature|graph|table|banner"
+                    r"|screenshot|montage|collage|plan|schema|drawing|poster|stamp", re.I)
+
+
+MOTS = re.compile(r"stade|stadium|arena|football|rugby|tennis|basket|pitch|terrain|tribune|virage|support"
+                  r"|match|coupe|cup|troph|goal|ballon|salle|hall|gymnase|circuit|piste|court|olympic|olympique"
+                  r"|uefa|fifa|ligue|league|club|equipe|team|ville|city|finale|final|champion", re.I)
+
+
 def get(url):
     for a in range(4):
         try:
@@ -91,29 +100,37 @@ n = 0
 for p in list(b.get("pages_wikipedia", [])) + FALLBACK:
     if n >= NS: break
     for lang in ("fr", "en"):
-        j = get(f"https://{lang}.wikipedia.org/api/rest_v1/page/media-list/{urllib.parse.quote(p)}")
+        j = get(f"https://{lang}.wikipedia.org/api/rest_v1/page/summary/{urllib.parse.quote(p)}")
         if not j: continue
+        d = json.loads(j)
         if personne(lang, p): break
-        for it in json.loads(j).get("items", []):
-            if n >= NS: break
-            ss = it.get("srcset") or []
-            t = it.get("title", "")
-            if it.get("type") != "image" or not ss or not t.lower().endswith((".jpg", ".jpeg")): continue
-            u = ss[-1]["src"]; u = "https:" + u if u.startswith("//") else u
-            d = get(u)
-            if not d or len(d) < 40000: continue
-            h = hashlib.md5(d).hexdigest()
-            if h in used: continue
-            out = f"imgs/{n:02d}.jpg"; open(out, "wb").write(d)
+        th = (d.get("thumbnail") or {}).get("source") or ""
+        u = (d.get("originalimage") or {}).get("source") or th
+        if not u or re.search(r"logo|crest|ecusson|blason|montage|collage|map_|_map|plan_|schema", u, re.I): break
+        data = None
+        for cand in (u, th):
+            if not cand: continue
             try:
-                w, hh = Image.open(out).size
+                data = urllib.request.urlopen(urllib.request.Request(cand, headers={"User-Agent": UA}), timeout=20).read()
+                break
             except Exception:
-                os.remove(out); continue
-            if w < 700 or hh < 700: os.remove(out); continue
-            used.add(h); n += 1
+                continue
+        if not data: break
+        if not data or len(data) < 15000: break
+        h = hashlib.md5(data).hexdigest()
+        if h in used: break
+        out = f"imgs/{n:02d}.jpg"; open(out, "wb").write(data)
+        try:
+            w, hh = Image.open(out).size
+        except Exception:
+            os.remove(out); break
+        if w < 600 or hh < 400: os.remove(out); break
+        used.add(h); n += 1
         break
-if n < NS:
-    print(f"images insuffisantes ({n}/{NS})"); json.dump({"status": "skip"}, open("brief.json", "w")); sys.exit(0)
+if n == 0:
+    print("aucune image exploitable"); json.dump({"status": "skip"}, open("brief.json", "w")); sys.exit(0)
+for k in range(n, NS):  # pas assez de visuels : on réutilise ceux du sujet, jamais un autre club
+    shutil.copyfile(f"imgs/{k % n:02d}.jpg", f"imgs/{k:02d}.jpg")
 
 # 3) config : fins de phrases + chips calés sur la voix
 tokens = b["voix"].split()
@@ -136,23 +153,36 @@ json.dump({"brk": brk, "chips": chips, "cta": round(words[starts[-1]][1], 2)}, o
 sp.check_call([sys.executable, os.path.join(HERE, "audio5.py")])
 sp.check_call([sys.executable, os.path.join(HERE, "v5_auto.py")])
 
-# 5) couverture 9:16
+# 5) couverture 9:16, même traitement que la vidéo
+import numpy as np
 W, H = 1080, 1920
 src = sorted(glob.glob("imgs/*.jpg"))[0]
 im = Image.open(src).convert("RGB"); r = max(W / im.width, H / im.height)
 im = im.resize((int(im.width * r) + 1, int(im.height * r) + 1)); l = (im.width - W) // 2; t = (im.height - H) // 2
-im = ImageEnhance.Brightness(im.crop((l, t, l + W, t + H))).enhance(0.45).convert("RGBA"); d = ImageDraw.Draw(im)
+im = im.crop((l, t, l + W, t + H))
+a = np.asarray(im).astype(np.float32); lum = a.mean(axis=2, keepdims=True)
+a = a * 0.35 + lum * 0.65
+a = a * np.array([0.72, 0.86, 1.06]) + np.array([6, 14, 30])
+g = np.clip((np.linspace(0, 1, H)[:, None] - 0.30) / 0.70, 0, 1) ** 1.3 * 0.88
+a = a * 0.78 * (1 - g[:, :, None])
+im = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).convert("RGBA")
+d = ImageDraw.Draw(im)
 F = lambda s: ImageFont.truetype(FONT, s)
 def fit(txt, size):
-    while d.textlength(txt, font=F(size)) > 960 and size > 60: size -= 6
+    while d.textlength(txt, font=F(size)) > 940 and size > 60: size -= 6
     return size
 def c(t, y, s, fill, st=6):
     s = fit(t, s); d.text((W // 2, y), t, font=F(s), fill=fill, anchor="mm", stroke_width=st, stroke_fill=(0, 0, 0))
+d.rounded_rectangle((76, 95, 87, 113), radius=3, fill=(34, 211, 238))
+d.text((102, 96), "DÉCRYPTAGE", font=F(34), fill=(255, 255, 255, 240), anchor="lm")
+w1 = d.textlength("DÉCRYPTAGE", font=F(34))
+d.text((114 + w1, 96), "EXPRESS", font=F(34), fill=(34, 211, 238), anchor="lm")
+d.text((102, 134), "L'ACTU SPORT SANS BLABLA", font=F(17), fill=(255, 255, 255, 125), anchor="lm")
 cv = (b.get("couverture") or ["À LA UNE", "", ""]) + ["", "", ""]
-for txt, y, col in zip(cv[:3], (700, 900, 1100), ((255, 255, 255), (34, 211, 238), (230, 45, 55))):
-    if txt: c(txt.upper(), y, 190, col)
-c((b.get("couverture_sous_titre") or "").upper(), 1300, 52, (255, 255, 255), 4)
-d.rounded_rectangle((250, 1380, 830, 1450), radius=35, fill=(230, 45, 55)); c("DÉCRYPTAGE EXPRESS", 1415, 36, (255, 255, 255), 0)
+for txt, y, col in zip(cv[:3], (820, 1000, 1180), ((255, 255, 255), (34, 211, 238), (230, 45, 55))):
+    if txt: c(txt.upper(), y, 170, col)
+c((b.get("couverture_sous_titre") or "").upper(), 1330, 48, (255, 255, 255), 4)
+d.text((W // 2, 1812), "Images : Wikimedia Commons (licences libres)", font=F(21), fill=(255, 255, 255, 110), anchor="mm")
 
 # 6) dossier de sortie compatible publish.py
 od = os.path.join("out", dt.datetime.utcnow().strftime("%Y%m%d-%H%M") + "-short"); os.makedirs(od, exist_ok=True)
