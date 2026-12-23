@@ -5,6 +5,7 @@ uniquement à partir des extraits fournis (rien d'inventé). Sortie : brief.json
 import json, os, re, sys, time, datetime as dt, urllib.request, urllib.error, urllib.parse, xml.etree.ElementTree as ET
 
 import difflib, functools, subprocess, unicodedata
+from sujets import mots, mots_sujet, articles_du_sujet, sujet_de_repli
 FEN = os.environ.get("FENETRE", "des dernières 24 heures")
 HERE = os.path.dirname(os.path.abspath(__file__))
 HIST = os.path.join(HERE, "..", "..", "sport_history.json")
@@ -68,13 +69,6 @@ def lire(u):
     return ET.fromstring(urllib.request.urlopen(req, timeout=30).read())
 
 
-STOP = set("pour dans avec cette sont plus tout mais être avoir leur leurs entre après avant contre sans sous très ligue france français française football match saison joueur joueurs équipe club selon alors comme aussi encore".split())
-
-
-def mots(t):
-    return {w for w in re.findall(r"[a-zàâçéèêëîïôûùüÿ0-9]{4,}", t.lower()) if w not in STOP}
-
-
 def plat(t):
     t = unicodedata.normalize("NFD", (t or "").lower())
     return re.sub(r"[^a-z0-9 ]+", " ", "".join(c for c in t if unicodedata.category(c) != "Mn"))
@@ -94,7 +88,14 @@ TOP = []
 
 def veille():
     items = []
-    for u in FEEDS:
+    feeds = list(FEEDS)
+    sujet_plan = (os.environ.get("SUJET") or "").strip()
+    if sujet_plan:
+        # Le sujet du plan vient des tendances Google, pas forcément des flux éditoriaux :
+        # on l'interroge directement pour garantir des articles rattachables.
+        feeds.append("https://news.google.com/rss/search?q=" + urllib.parse.quote(sujet_plan)
+                     + "&hl=fr&gl=FR&ceid=FR:fr")
+    for u in feeds:
         try:
             time.sleep(0.8)
             root = lire(u)
@@ -125,6 +126,7 @@ def veille():
         print("tendances ignorées", e)
     for x in items:
         x["_m"] = mots(x["titre"])
+        x["_ms"] = mots_sujet(x["titre"])
     unique, vus = [], set()
     for x in items:
         k = (x["media"], x["titre"].lower())
@@ -373,12 +375,22 @@ Réponds UNIQUEMENT en JSON : {{"status":"ok","sujet":"titre court du sujet","mo
     if not b0 or b0.get("status") != "ok":
         last = (b0 or {}).get("why") or "pas de sujet exploitable"; break
     sujet = b0["sujet"]
-    ref = mots(sujet + " " + " ".join(b0.get("mots_cles") or []))
-    lies = [x for x in POOL if len(x["_m"] & ref) >= 2]
+    mots_cles = b0.get("mots_cles") or []
+    lies = articles_du_sujet(POOL, sujet, mots_cles)
+    if len({x["media"] for x in lies}) < 2 and not mots_cles:
+        # Tendance sans article dans la veille : on prend le meilleur sujet déjà recoupé
+        # par la presse plutôt que de perdre le créneau de la journée.
+        repli = sujet_de_repli(POOL, deja)
+        if repli:
+            print(f"tendance « {sujet} » absente de la veille : repli sur « {repli[0]} »")
+            sujet, lies = repli
     medias = sorted({x["media"] for x in lies})
     print(f"sujet : {sujet} | médias : {medias}")
     if len(medias) < 2:
-        exclus.append(sujet); last = f"moins de 2 médias ({len(medias)})"; continue
+        exclus.append(sujet); last = f"moins de 2 médias ({len(medias)})"
+        if os.environ.get("SUJET"):
+            break  # sujet imposé par le plan : le retenter à l'identique ne peut pas réussir
+        continue
     textes, vus = [], set()
     for x in lies:
         if x["media"] in vus:
