@@ -300,8 +300,8 @@
   "publiees": 0
  },
  "2026-12-24-s02": {
-  "tries": 4,
-  "done": false,
+  "tries": 5,
+  "done": true,
   "publiees": 0
  }
 }
