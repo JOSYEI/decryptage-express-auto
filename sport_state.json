@@ -290,8 +290,8 @@
   "publiees": 1
  },
  "2026-12-24-s00": {
-  "tries": 4,
-  "done": false,
+  "tries": 5,
+  "done": true,
   "publiees": 0
  }
 }
