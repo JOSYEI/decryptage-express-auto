@@ -355,8 +355,8 @@
   "publiees": 1
  },
  "2026-12-26-s00": {
-  "tries": 1,
-  "done": false,
-  "publiees": 0
+  "tries": 2,
+  "done": true,
+  "publiees": 1
  }
 }
