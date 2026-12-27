@@ -390,8 +390,8 @@
   "publiees": 1
  },
  "2026-12-27-s01": {
-  "tries": 3,
-  "done": false,
-  "publiees": 0
+  "tries": 4,
+  "done": true,
+  "publiees": 1
  }
 }
