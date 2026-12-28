@@ -413,5 +413,10 @@
   "tries": 5,
   "done": true,
   "publiees": 0
+ },
+ "2026-12-28-plan": {
+  "tries": 1,
+  "done": true,
+  "publiees": 1
  }
 }
