@@ -1,12 +1,12 @@
-audio ok 37.53711999999999
-done 37.53711999999999 26
-/home/runner/work/decryptage-express-auto/decryptage-express-auto/work/../pipeline/sport/build_short.py:226: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+audio ok 42.894285999999994
+done 42.894285999999994 29
+/home/runner/work/decryptage-express-auto/decryptage-express-auto/work/../pipeline/sport/build_short.py:231: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
   od = os.path.join("out", dt.datetime.utcnow().strftime("%Y%m%d-%H%M") + "-short"); os.makedirs(od, exist_ok=True)
-/home/runner/work/decryptage-express-auto/decryptage-express-auto/work/../pipeline/sport/build_short.py:233: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+/home/runner/work/decryptage-express-auto/decryptage-express-auto/work/../pipeline/sport/build_short.py:238: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
   hist.append({"date": dt.datetime.utcnow().isoformat(), "sujet": b["sujet"], "titre": b["titre"]}); json.dump(hist, open(hp, "w"), ensure_ascii=False, indent=1)
 images : Clément Turpin (arbitre français de football) → 4 fichiers
 images : RC Lens (club de football français) → 10 fichiers
 images : Paris Saint-Germain FC (club de football français) → 59 fichiers
-images : 17 du sujet (personnes et équipes)
-montage : ['Clément Turpin', 'Clément Turpin', 'Clément Turpin', 'Clément Turpin', 'Clément Turpin', 'Clément Turpin', 'Clément Turpin', 'Paris Saint-Germain Football Club', 'Paris Saint-Germain Football Club', 'Paris Saint-Germain Football Club', 'Clément Turpin', 'Clément Turpin', 'Clément Turpin', 'Clément Turpin', 'Clément Turpin', 'Clément Turpin', 'Clément Turpin', 'Clément Turpin', 'Clément Turpin', 'Clément Turpin', 'Clément Turpin', 'Clément Turpin', 'Clément Turpin', 'Clément Turpin', 'Clément Turpin', 'Clément Turpin']
-VIDEO PRETE out/20261229-2147-short 37.5s
+images : 19 du sujet (personnes et équipes)
+montage : ['Clément Turpin', 'Paris Saint-Germain Football Club', 'Clément Turpin', 'Paris Saint-Germain Football Club', 'Clément Turpin', 'Paris Saint-Germain Football Club', 'Clément Turpin', 'Paris Saint-Germain Football Club', 'Clément Turpin', 'Paris Saint-Germain Football Club', 'Racing Club de Lens', 'Paris Saint-Germain Football Club', 'Paris Saint-Germain Football Club', 'Racing Club de Lens', 'Clément Turpin', 'Racing Club de Lens', 'Clément Turpin', 'Racing Club de Lens', 'Clément Turpin', 'Racing Club de Lens', 'Clément Turpin', 'Racing Club de Lens', 'Clément Turpin', 'Racing Club de Lens', 'Clément Turpin', 'Racing Club de Lens', 'Clément Turpin', 'Racing Club de Lens', 'Clément Turpin']
+VIDEO PRETE out/20261229-2216-short 42.9s
