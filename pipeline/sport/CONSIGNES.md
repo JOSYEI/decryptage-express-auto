@@ -14,7 +14,7 @@ Toutes les vidéos copient, quel que soit le sport, la vidéo « XV de France : 
 - 21/12/2026 (commit « Nouveau habillage des Shorts ») : tout l'habillage refait. Marque en petit en haut à gauche, barre de progression, petites étiquettes, sous-titres en bas, images désaturées et bleutées, assombries vers le bas ; la carte d'information du début a disparu.
 - 29/12/2026 : format de 40 à 55 s avec question finale. C'est abandonné au profit du modèle Ramos.
 
-### Narration (55 à 75 mots, environ 25 à 35 s)
+### Narration (110 à 125 mots, voix d'environ 40 s : demandé par Josy le 29/12/2026)
 Style dépêche à la troisième personne, en 4 temps :
 1. le contexte : l'événement d'origine avec le chiffre clé (score, montant, date, lieu), puis la tension (« Après …, la tension ne retombe pas. ») ;
 2. le personnage et le fait : qui, présenté par sa qualité (« la star sud-africaine »), ce qu'il a dit ou fait et quand, avec une citation courte si possible ;

@@ -60,7 +60,7 @@ def resserrer(words, pause=0.20):
 
 words = resserrer(words)
 TOTAL = words[-1][2] + 2.6  # modèle Ramos : fin de voix + 2,6 s (bouton S'ABONNER et cloche)
-DMIN, DMAX = float(os.environ.get("DUREE_MIN", "20")), float(os.environ.get("DUREE_MAX", "40"))
+DMIN, DMAX = float(os.environ.get("DUREE_MIN", "20")), float(os.environ.get("DUREE_MAX", "48"))
 if not DMIN <= TOTAL <= DMAX:
     print(f"durée {TOTAL:.1f}s hors {DMIN:.0f}–{DMAX:.0f} s : abandon"); json.dump({"status": "skip"}, open("brief.json", "w")); sys.exit(0)
 sys.path.insert(0, HERE)
@@ -152,6 +152,9 @@ if noms and any(pools.values()):
         if t - vu > 4.0: actuel = defaut
         pool = pools[actuel] or autres or pools[defaut]
         if actuel != defaut and autres and k % 4 == 3: pool = autres  # respiration : stade, compétition
+        if len(set(pool)) < 4:  # trop peu de photos : une image sur deux montre le club ou le lieu, jamais la même en boucle
+            reste = [x for x in sorted(qui) if x not in pool] + [x for x in autres if x not in qui]
+            if reste and k % 2: pool = reste
         f = pool[pos.get(actuel, 0) % len(pool)]; pos[actuel] = pos.get(actuel, 0) + 1
         if plan and plan[-1] == f and len(pool) > 1:
             f = pool[pos[actuel] % len(pool)]; pos[actuel] += 1
@@ -204,7 +207,9 @@ sp.check_call([sys.executable, os.path.join(HERE, "v5_auto.py")])
 
 # 5) couverture 9:16 — modèle Ramos : photo assombrie, cadre cyan centré, surtitre, NOM / VS / NOM, sous-titre orange
 W, H = 1080, 1920
-src = sorted(glob.glob("imgs/*.jpg"))[0]
+plan_qui = json.load(open("imgs/qui_plan.json")) if os.path.exists("imgs/qui_plan.json") else {}
+principal = (b.get("personnes") or [""])[0]
+src = next((os.path.join("imgs", f) for f, nm in sorted(plan_qui.items()) if nm == principal), sorted(glob.glob("imgs/*.jpg"))[0])
 im = Image.open(src).convert("RGB"); r = max(W / im.width, H / im.height)
 im = im.resize((int(im.width * r) + 1, int(im.height * r) + 1)); l = (im.width - W) // 2; t = int((im.height - H) * 0.3)
 im = ImageEnhance.Brightness(im.crop((l, t, l + W, t + H))).enhance(0.45).convert("RGBA")
