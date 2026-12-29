@@ -6,6 +6,7 @@ import json, os, re, sys, time, datetime as dt, urllib.request, urllib.error, ur
 
 import difflib, functools, subprocess, unicodedata
 from sujets import mots, mots_sujet, articles_du_sujet, sujet_de_repli
+import images
 FEN = os.environ.get("FENETRE", "des dernières 24 heures")
 HERE = os.path.dirname(os.path.abspath(__file__))
 HIST = os.path.join(HERE, "..", "..", "sport_history.json")
@@ -364,7 +365,7 @@ Prends dans l'ordre la première tendance SPORT (la plus recherchée) qui n'a pa
 Articles trouvés par la veille ({FEN}) :\n{DOC}
 Choisis la polémique, déclaration, affaire ou décision la plus forte concernant une PERSONNALITÉ POPULAIRE DU SPORT (star, champion, entraîneur, club majeur : football, rugby, tennis, cyclisme, basket, handball, judo, etc.), reprise par AU MOINS DEUX médias différents. Privilégie les sujets qui montent en ce moment (mots tendance) et les stars que le grand public connaît. Tous sports acceptés. Aucun artiste, rappeur, influenceur ni people hors sport. S'il n'y a vraiment aucun sujet exploitable, réponds skip.
 Évite ces sujets déjà traités ou déjà écartés : {DEJA_LABEL}; {'; '.join(exclus) or 'aucun'}.
-Réponds UNIQUEMENT en JSON : {{"status":"ok","sujet":"titre court du sujet","mots_cles":["4 à 6 mots distinctifs du sujet (noms propres, club) tels qu'ils apparaissent dans les titres"]}} ou {{"status":"skip","why":"..."}}."""
+Réponds UNIQUEMENT en JSON : {{"status":"ok","sujet":"titre court du sujet","mots_cles":["4 à 6 mots distinctifs du sujet (noms propres, club) tels qu'ils apparaissent dans les titres"],"personnes":["noms complets des sportifs ou entraîneurs au cœur du sujet"],"equipes":["noms complets des clubs ou sélections concernés"]}} ou {{"status":"skip","why":"..."}}."""
     b0 = None
     if os.environ.get("SUJET"):
         b0 = {"status": "ok", "sujet": os.environ["SUJET"], "mots_cles": []}
@@ -413,21 +414,42 @@ Réponds UNIQUEMENT en JSON : {{"status":"ok","sujet":"titre court du sujet","mo
     if len(textes) < 2:
         exclus.append(sujet); last = f"moins de 2 articles lisibles ({len(textes)})"; print("écarté :", last); continue
     print("articles lus :", [(t["media"], len(t["texte"])) for t in textes])
+    # Contexte : qui sont les personnes et clubs du sujet (parcours, chiffres), pour que le Short soit compréhensible
+    noms = list(dict.fromkeys((b0.get("personnes") or []) + (b0.get("equipes") or [])
+                              + re.findall(r"[A-ZÀ-Ý][a-zà-ÿ]+(?:[ -][A-ZÀ-Ý][a-zà-ÿ]+)+", sujet)))[:4]
+    fiches = []
+    for nom in noms:
+        try:
+            f = images.fiche(nom)
+        except Exception:
+            f = None
+        if f and f["titre"] not in [x["titre"] for x in fiches]:
+            fiches.append(f)
+    print("fiches de contexte :", [f["titre"] for f in fiches])
     SRC = json.dumps(textes, ensure_ascii=False)
-    P2 = f"""Tu es journaliste vérificateur et rédacteur pour « Décryptage Express » (Short de 22 secondes MAXIMUM). Sujet : {sujet}.
-Voici le contenu réel des articles : {SRC}
-Étape 1 : liste les FAITS PRÉCIS (qui, quoi, quand, chiffres, citations attribuées, décisions, enjeux) écrits dans AU MOINS DEUX articles de médias différents. Il en faut au moins 4 qui apportent une vraie information. Si les articles sont trop vagues pour cela, réponds {{"status":"skip","why":"trop vague"}}.
-Étape 2 : écris la voix off de 36 à 42 mots (jamais plus de 44), tutoiement, phrases courtes, avec CETTE structure :
- 1) accroche forte avec l'information centrale ; 2) deux faits précis (noms, chiffres, dates) dont, quand les articles en contiennent une, UNE CITATION CHOC entre guillemets attribuée à son auteur (« selon », « affirme », « dénonce ») ; 3) LE DÉCRYPTAGE : une ou deux phrases qui expliquent l'enjeu, ce que ça change ou ce qui peut se passer ensuite, uniquement déduit des articles ; 4) une question courte qui OPPOSE DEUX CAMPS, de préférence sous une de ces formes : « Scandale ou choix justifié ? », « Qui a raison ? », « Injustice ou mérité ? » (adapte les deux termes au sujet) ; 5) EXACTEMENT « Dis-le en commentaire et abonne-toi ! ».
-Aucun fait, chiffre ou nom absent des articles. Pas de phrase creuse ni de remplissage.
+    CTX = json.dumps(fiches, ensure_ascii=False)
+    P2 = f"""Tu es journaliste sportif et rédacteur pour « Décryptage Express », chaîne d'information sport. Format : Short vertical de 40 à 55 secondes qui RACONTE l'affaire de façon claire et professionnelle : quelqu'un qui n'a jamais entendu parler du sujet doit tout comprendre. Sujet : {sujet}.
+Articles de presse sur l'affaire : {SRC}
+Fiches de contexte (Wikipédia) sur les personnes et clubs : {CTX}
+Étape 1 : liste les FAITS PRÉCIS de l'affaire (qui, quoi, quand, où, chiffres, citations attribuées, décisions, conséquences) présents dans les articles de presse, et 2 ou 3 faits de CONTEXTE tirés des fiches (âge, poste, club, année d'arrivée, montant du transfert, palmarès utile). Il faut au moins 6 faits. Si les articles sont trop vagues, réponds {{"status":"skip","why":"trop vague"}}.
+Étape 2 : écris la voix off de 105 à 135 mots, tutoiement, phrases courtes et complètes, ton de journaliste, dans CET ordre :
+ 1) ACCROCHE (1 phrase) : l'information du jour, forte et claire ;
+ 2) QUI (1 phrase) : présente la personne avec 1 ou 2 éléments de contexte (club, poste, âge, transfert…) ;
+ 3) LE RÉCIT dans l'ordre chronologique (3 à 5 phrases) : ce qui s'est passé, quand, la réaction des autres (club, entraîneur, supporters, adversaires), avec DATES et CHIFFRES, et au moins UNE CITATION exacte entre guillemets attribuée à son auteur ;
+ 4) LE DÉCRYPTAGE (1 ou 2 phrases) : pourquoi c'est important, ce qui peut se passer ensuite (prochain match, mercato, sanction…), uniquement déduit des sources ;
+ 5) une QUESTION courte qui oppose deux camps (« Pardon sincère ou trop tard ? », « Scandale ou choix justifié ? »…) ;
+ 6) EXACTEMENT « Dis-le en commentaire et abonne-toi ! ».
+Chaque phrase apporte une information. Nomme les personnes au lieu d'enchaîner les pronoms. Aucun fait, chiffre ou nom absent des sources ci-dessus.
 Étape 3 : métadonnées. Réponds UNIQUEMENT en JSON :
 {{"status":"ok","sujet":"{sujet}","faits":["..."],"voix":"...","chips":["une étiquette MAJUSCULES de 22 caractères max par phrase de la voix, dans l'ordre"],
- "pages_wikipedia":["8 à 14 pages de LIEUX, stades, villes, salles, trophées, objets liés au sujet — JAMAIS de page de personne"],
+ "personnes":["noms complets des personnes à montrer à l'image, la plus importante d'abord"],
+ "equipes":["noms complets des clubs ou sélections à montrer"],
+ "pages_wikipedia":["4 à 8 pages Wikipédia complémentaires : stades, compétitions, villes du sujet"],
  "titre":"titre YouTube viral à mots-clés, 60 à 95 caractères, sans point final",
- "description":"description complète : accroche, résumé en 3 puces, appel à commenter, présentation de la chaîne, decryptageexpress.com, 8 à 10 hashtags dont #DécryptageExpress",
+ "description":"description complète : accroche, résumé en 4 puces avec les dates, appel à commenter, présentation de la chaîne, decryptageexpress.com, 8 à 10 hashtags dont #DécryptageExpress",
  "tags":"15 à 18 tags nichés séparés par des virgules, 400 caractères maximum",
  "commentaire_epingle":"la même question à deux camps + invitation à s'abonner",
- "couverture":["MOT 1","MOT 2","MOT 3 !"],"couverture_sous_titre":"sous-titre court en majuscules","page_couverture":"une des pages_wikipedia"}}"""
+ "couverture":["MOT 1","MOT 2","MOT 3 !"],"couverture_sous_titre":"sous-titre court en majuscules"}}"""
     b = None
     for _ in range(3):
         b = jparse(llm(P2))
@@ -437,10 +459,10 @@ Aucun fait, chiffre ou nom absent des articles. Pas de phrase creuse ni de rempl
         exclus.append(sujet); last = (b or {}).get("why") or "réponse invalide"; print("écarté :", last); continue
     v = (b.get("voix") or "").strip()
     nb = len(v.split())
-    for _ in range(2):  # trop long pour un Short de 22 s : le modèle condense en gardant l'essentiel
-        if nb <= 44:
+    for _ in range(2):  # trop long pour un Short de 55 s : le modèle condense en gardant l'essentiel
+        if nb <= 140:
             break
-        P4 = f"""Condense cette voix off de Short à 36-42 mots MAXIMUM (elle en compte {nb}). Garde : l'accroche, les 2 faits les plus forts avec leurs chiffres et noms, UNE phrase de décryptage (enjeu), la question, et finis EXACTEMENT par « Dis-le en commentaire et abonne-toi ! ». N'ajoute aucun fait nouveau.
+        P4 = f"""Condense cette voix off de Short à 110-130 mots MAXIMUM (elle en compte {nb}). Garde : l'accroche, la présentation de la personne, le récit chronologique avec dates, chiffres et la citation, le décryptage (enjeu), la question, et finis EXACTEMENT par « Dis-le en commentaire et abonne-toi ! ». N'ajoute aucun fait nouveau.
 Voix : {v}
 Réponds UNIQUEMENT en JSON : {{"voix":"...","chips":["une étiquette MAJUSCULES de 22 caractères max par phrase, dans l'ordre"]}}"""
         r2 = jparse(llm(P4)) or {}
@@ -449,9 +471,9 @@ Réponds UNIQUEMENT en JSON : {{"voix":"...","chips":["une étiquette MAJUSCULES
             b["voix"] = v
             if r2.get("chips"):
                 b["chips"] = r2["chips"]
-    if not 32 <= nb <= 46 or not v.endswith("abonne-toi !") or len(b.get("faits") or []) < 4:
+    if not 95 <= nb <= 145 or not v.endswith("abonne-toi !") or len(b.get("faits") or []) < 6:
         exclus.append(sujet); last = f"voix invalide ({nb} mots, {len(b.get('faits') or [])} faits)"; print("écarté :", last); continue
-    corpus = re.sub(r"\s+", " ", (SRC + DOC).lower().replace("’", "'")) + " franceinfo rmc sport lequipe l'équipe le monde le parisien eurosport ouest-france yahoo"
+    corpus = re.sub(r"\s+", " ", (SRC + CTX + DOC).lower().replace("’", "'")) + " franceinfo rmc sport lequipe l'équipe le monde le parisien eurosport ouest-france yahoo"
     sans_tete = re.sub(r"(^|[.!?]\s+)\S+", r"\1", v)
     toks = re.findall(r"\d+|[A-ZÀ-Ý][\wà-ÿ'’-]{3,}", sans_tete)
     toks = [p for w in toks for p in re.split(r"['’-]", w) if len(p) >= 4 or p.isdigit()]
@@ -463,6 +485,10 @@ Réponds UNIQUEMENT en JSON : {{"voix":"...","chips":["une étiquette MAJUSCULES
     n = len([x for x in re.split(r"(?<=[.!?])\s+", v) if x])
     b["chips"] = (b.get("chips") or [])[:n]
     b["sources_verif"] = [t["media"] for t in textes]
+    b["mots_cles"] = mots_cles
+    for k in ("personnes", "equipes"):  # repli : noms repérés à la sélection du sujet
+        if not b.get(k):
+            b[k] = b0.get(k) or []
     json.dump(b, open("brief.json", "w"), ensure_ascii=False, indent=1)
     print("OK:", b["sujet"], "|", nb, "mots |", len(b["faits"]), "faits")
     sys.exit(0)

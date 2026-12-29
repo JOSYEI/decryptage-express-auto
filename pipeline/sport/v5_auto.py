@@ -4,7 +4,7 @@ from PIL import Image, ImageDraw, ImageFont
 from multiprocessing import Pool
 
 W, H, FPS = 1080, 1920, 24
-SC = 1.5
+SC = float(os.environ.get('SC', '2.4'))  # une image toutes les 2,4 s : le temps de reconnaître la personne
 words = json.load(open('vo_full.json'))
 VOE = words[-1][2]
 TOTAL = VOE + 1.4
@@ -53,7 +53,7 @@ top = (np.clip((0.26 - yy[:, 0]) / 0.26, 0, 1) ** 1.4 * 0.55)[:, None, None].ast
 
 
 def photo(T):
-    """Image d'ambiance : désaturée, teintée marine, assombrie vers le bas pour que le texte tienne."""
+    """Photo d'actualité : couleurs naturelles, légèrement teintée, assombrie vers le bas pour que le texte tienne."""
     k = min(int(T / SC), NS - 1)
     lt = T - k * SC
     a = lt / SC
@@ -62,7 +62,7 @@ def photo(T):
     z = 1.0 + 0.14 * (a if zin else 1 - a) + 0.05 * ease(1 - lt / 0.12)
     ch = min(im.height, im.width * H / W) / z
     cw = ch * W / H
-    dirs = [(0.2, 0.8), (0.8, 0.2), (0.5, 0.5), (0.3, 0.3), (0.7, 0.7)]
+    dirs = [(0.45, 0.3), (0.55, 0.35), (0.5, 0.25), (0.45, 0.4), (0.55, 0.3)]  # cadrage centré, haut de l'image (visages)
     fx, fy = dirs[k % 5]
     fx = fx + (0.5 - fx) * 0.4 * a
     px = (im.width - cw) * fx
@@ -70,9 +70,9 @@ def photo(T):
     c = im.crop((int(px), int(py), int(px + cw), int(py + ch))).resize((W, H), Image.BILINEAR)
     arr = np.asarray(c).astype(np.float32)
     lum = arr.mean(axis=2, keepdims=True)
-    arr = arr * 0.35 + lum * 0.65
-    arr = arr * np.array([0.72, 0.86, 1.06]) + np.array([6, 14, 30])
-    arr = arr * 0.62 * vig * (1 - grad) * (1 - top)
+    arr = arr * 0.85 + lum * 0.15
+    arr = arr * np.array([0.94, 0.97, 1.03]) + np.array([2, 4, 10])
+    arr = arr * 0.9 * vig * (1 - grad * 0.95) * (1 - top)
     fl = ease(1 - lt / 0.1) * 0.18
     arr = arr + fl * 255
     return np.clip(arr, 0, 255).astype(np.uint8)
@@ -221,9 +221,11 @@ def frame(n):
 
 if __name__ == '__main__':
     # Make Free limite les fichiers à 5 Mio. Conserver le rendu HD pour l’API directe.
-    limit = [] if os.getenv('YT_REFRESH_TOKEN') else ['-maxrate', '1320k', '-bufsize', '1320k']
+    # Débit calculé sur la durée : un Short de 50 s doit tenir lui aussi sous 5 Mio (marge de 8 %).
+    kb = int(min(1320, 5242880 * 8 * 0.92 / TOTAL / 1000 - 96))
+    limit = [] if os.getenv('YT_REFRESH_TOKEN') else ['-maxrate', f'{kb}k', '-bufsize', f'{2 * kb}k']
     p = sp.Popen(['ffmpeg', '-y', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}',
-                  '-r', str(FPS), '-i', '-', '-i', 'audio5.wav', '-c:v', 'libx264', '-preset', 'veryfast',
+                  '-r', str(FPS), '-i', '-', '-i', 'audio5.wav', '-c:v', 'libx264', '-preset', 'medium',
                   '-crf', '21', *limit, '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '96k' if limit else '192k',
                   '-movflags', '+faststart', '-shortest', 'out.mp4'], stdin=sp.PIPE)
     with Pool(2) as pool:
