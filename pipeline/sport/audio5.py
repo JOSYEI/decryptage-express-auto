@@ -1,4 +1,4 @@
-import json,numpy as np,subprocess as sp,wave
+import json,os,numpy as np,subprocess as sp,wave
 SR=44100;w=json.load(open('vo_full.json'));VOE=w[-1][2];TOT=VOE+1.4;N=int(TOT*SR);t=np.arange(N)/SR
 rng=np.random.default_rng(11)
 b=sp.check_output(['ffmpeg','-v','error','-i','vo_full.mp3','-f','f32le','-ac','1','-ar',str(SR),'-'])
@@ -43,9 +43,10 @@ def whoosh(dur,f0,f1,amp):
     # crude lowpass moving average varying
     k=int(rng.integers(6,40));y=np.convolve(y,np.ones(k)/k,'same')*1.6
     return y*amp
-NS=int(np.ceil(TOT/1.5))
+SC=float(os.environ.get('SC','2.4'))  # même rythme que les images (v5_auto.py)
+NS=int(np.ceil(TOT/SC))
 for k in []:
-    tc=k*1.5;d=rng.uniform(0.35,0.6);f0=rng.uniform(250,900);f1=rng.uniform(1200,3200)
+    tc=k*SC;d=rng.uniform(0.35,0.6);f0=rng.uniform(250,900);f1=rng.uniform(1200,3200)
     if k%2:f0,f1=f1,f0
     x=whoosh(d,f0,f1,0.075);s=int((tc-d*0.6)*SR);
     if s<0:continue
