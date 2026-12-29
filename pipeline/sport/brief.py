@@ -428,7 +428,7 @@ Réponds UNIQUEMENT en JSON : {{"status":"ok","sujet":"titre court du sujet","mo
     print("fiches de contexte :", [f["titre"] for f in fiches])
     SRC = json.dumps(textes, ensure_ascii=False)
     CTX = json.dumps(fiches, ensure_ascii=False)
-    P2 = f"""Tu es journaliste sportif pour « Décryptage Express », chaîne d'information sport. Tu écris un Short vertical d'environ 25 à 35 secondes sur le MODÈLE EXACT de notre vidéo de référence. Sujet : {sujet}.
+    P2 = f"""Tu es journaliste sportif pour « Décryptage Express », chaîne d'information sport. Tu écris un Short vertical d'environ 40 secondes sur le MODÈLE EXACT de notre vidéo de référence. Sujet : {sujet}.
 Articles de presse sur l'affaire : {SRC}
 Fiches de contexte (Wikipédia) sur les personnes et clubs : {CTX}
 VIDÉO DE RÉFÉRENCE (à imiter pour le ton, la structure, le titre, la description et la couverture ; ne pas en reprendre les faits) :
@@ -438,7 +438,7 @@ VIDÉO DE RÉFÉRENCE (à imiter pour le ton, la structure, le titre, la descrip
  étiquettes : ["FINALE À TWICKENHAM","THOMAS RAMOS RÉPOND","CHOC AU SOMMET"]
  couverture : surtitre « XV DE FRANCE », lignes ["RAMOS","VS","ETZEBETH"], sous-titre « L'ACCROCHAGE QUI FÂCHE »
 Étape 1 : liste les FAITS PRÉCIS (qui, quoi, quand, où, chiffres, citations attribuées) présents dans les articles, et 1 ou 2 faits de contexte tirés des fiches. Il en faut au moins 4. Si les articles sont trop vagues, réponds {{\"status\":\"skip\",\"why\":\"trop vague\"}}.
-Étape 2 : écris la voix off de 55 à 75 mots, style dépêche de journaliste à la troisième personne (pas de tutoiement avant l'appel final), en 4 temps :
+Étape 2 : écris la voix off de 90 à 105 mots, style dépêche de journaliste à la troisième personne (pas de tutoiement avant l'appel final), en 4 temps :
  1) LE CONTEXTE : une phrase qui pose l'événement d'origine avec le chiffre clé (score, montant, date, lieu), puis la tension (« Après …, la tension ne retombe pas. ») ;
  2) LE PERSONNAGE ET LE FAIT : qui est visé ou qui attaque, présenté par sa qualité (« la star sud-africaine », « le défenseur de Chelsea »), puis ce qu'il a dit ou fait, à quel moment précis, avec une citation courte entre guillemets si les articles en donnent une ;
  3) LA PHRASE DE RÉCIT : une phrase nominale qui résume l'affaire en mots forts (« Récit d'un choc au sommet entaché de chambrages et de déclarations poivrées. », « Retour sur un mea culpa qui ne calme pas les supporters. ») ;
@@ -465,10 +465,10 @@ Pas de question dans la voix. Nomme les personnes en entier la première fois. C
         exclus.append(sujet); last = (b or {}).get("why") or "réponse invalide"; print("écarté :", last); continue
     v = (b.get("voix") or "").strip()
     nb = len(v.split())
-    for _ in range(2):  # trop long pour un Short d’environ 30 s : le modèle condense en gardant l'essentiel
-        if nb <= 80:
+    for _ in range(2):  # trop long pour un Short d’environ 40 s : le modèle condense en gardant l'essentiel
+        if nb <= 110:
             break
-        P4 = f"""Condense cette voix off de Short à 60-70 mots MAXIMUM (elle en compte {nb}). Garde les 4 temps du modèle : le contexte avec le chiffre clé, le personnage et le fait (avec la citation), la phrase de récit, et finis EXACTEMENT par « Abonne-toi à Décryptage Express. ». N'ajoute aucun fait nouveau.
+        P4 = f"""Condense cette voix off de Short à 95-105 mots MAXIMUM (elle en compte {nb}). Garde les 4 temps du modèle : le contexte avec le chiffre clé, le personnage et le fait (avec la citation), la phrase de récit, et finis EXACTEMENT par « Abonne-toi à Décryptage Express. ». N'ajoute aucun fait nouveau.
 Voix : {v}
 Réponds UNIQUEMENT en JSON : {{"voix":"...","chips":["une étiquette MAJUSCULES de 22 caractères max par phrase, dans l'ordre"]}}"""
         r2 = jparse(llm(P4)) or {}
@@ -477,7 +477,7 @@ Réponds UNIQUEMENT en JSON : {{"voix":"...","chips":["une étiquette MAJUSCULES
             b["voix"] = v
             if r2.get("chips"):
                 b["chips"] = r2["chips"]
-    if not 50 <= nb <= 82 or not v.endswith("Abonne-toi à Décryptage Express.") or len(b.get("faits") or []) < 4:
+    if not 82 <= nb <= 112 or not v.endswith("Abonne-toi à Décryptage Express.") or len(b.get("faits") or []) < 4:
         exclus.append(sujet); last = f"voix invalide ({nb} mots, {len(b.get('faits') or [])} faits)"; print("écarté :", last); continue
     corpus = re.sub(r"\s+", " ", (SRC + CTX + DOC).lower().replace("’", "'")) + " franceinfo rmc sport lequipe l'équipe le monde le parisien eurosport ouest-france yahoo"
     sans_tete = re.sub(r"(^|[.!?]\s+)\S+", r"\1", v)

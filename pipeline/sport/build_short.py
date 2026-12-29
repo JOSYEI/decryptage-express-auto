@@ -60,7 +60,7 @@ def resserrer(words, pause=0.20):
 
 words = resserrer(words)
 TOTAL = words[-1][2] + 2.6  # modèle Ramos : fin de voix + 2,6 s (bouton S'ABONNER et cloche)
-DMIN, DMAX = float(os.environ.get("DUREE_MIN", "20")), float(os.environ.get("DUREE_MAX", "40"))
+DMIN, DMAX = float(os.environ.get("DUREE_MIN", "20")), float(os.environ.get("DUREE_MAX", "48"))
 if not DMIN <= TOTAL <= DMAX:
     print(f"durée {TOTAL:.1f}s hors {DMIN:.0f}–{DMAX:.0f} s : abandon"); json.dump({"status": "skip"}, open("brief.json", "w")); sys.exit(0)
 sys.path.insert(0, HERE)
