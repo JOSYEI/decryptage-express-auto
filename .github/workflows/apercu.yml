@@ -2,7 +2,7 @@ name: Aperçu Short (fabrication sans publication)
 on:
   push:
     branches: ["apercu/**"]
-    paths: ["apercus/remix.py", ".github/workflows/apercu.yml"]
+    paths: ["apercus/briefs/**", ".github/workflows/apercu.yml"]
 permissions:
   contents: write
 jobs:
@@ -15,8 +15,16 @@ jobs:
         with: { python-version: "3.12" }
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - run: pip install pillow edge-tts numpy 'opencv-python-headless<5'
-      - name: Nouvelle musique (aucune publication)
-        run: python apercus/remix.py
+      - name: Fabrication (aucune publication)
+        run: |
+          for f in apercus/briefs/*.json; do
+            n=$(basename "$f" .json); rm -rf work; mkdir -p work "apercus/$n"; rm -rf "apercus/$n"/*
+            cp "$f" work/brief.json
+            (cd work && python3 ../pipeline/sport/build_short.py) 2>&1 | tee "apercus/$n/journal.txt"
+            D=$(ls -d work/out/*-short 2>/dev/null | tail -1)
+            if [ -n "$D" ]; then cp "$D"/video.mp4 "$D"/cover.jpg "$D"/meta.json "apercus/$n/"; cp -r work/imgs "apercus/$n/imgs"; fi
+            git checkout -q -- sport_history.json used_images.json
+          done
       - name: Enregistrer les aperçus sur cette branche
         run: |
           git config user.name "de-auto"; git config user.email "de-auto@users.noreply.github.com"

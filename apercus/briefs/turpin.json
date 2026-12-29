@@ -43,5 +43,13 @@
   "LENS - PSG"
  ],
  "couverture_sous_titre": "LA VIDÉO QUI FÂCHE",
- "status": "ok"
+ "status": "ok",
+ "categories": [
+  "Stade Bollaert-Delelis",
+  "Parc des Princes"
+ ],
+ "exclure": [
+  "shop",
+  "boutique"
+ ]
 }

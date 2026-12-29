@@ -136,38 +136,34 @@ qui = json.load(open("imgs/qui.json")) if os.path.exists("imgs/qui.json") else {
 noms = list(b.get("personnes") or []) + list(b.get("equipes") or [])
 pools = {nm: [f for f in sorted(qui) if qui[f] == nm] for nm in noms}
 autres = [f"{k:02d}.jpg" for k in range(n) if f"{k:02d}.jpg" not in qui]
-if noms and any(pools.values()):
-    defaut = next(nm for nm in noms if pools[nm])
-    def cle(nm):  # mots qui désignent l'entité dans la voix (nom de famille, nom du club)
-        return {w.lower() for w in re.findall(r"[\wÀ-ÿ]{4,}", nm) if w.lower() not in ("football", "club")}
-    cles = {nm: cle(nm) for nm in noms}
-    pos = {nm: 0 for nm in noms}; plan = []
-    for k in range(NS):
-        t = (k + 0.6) * SC
-        actuel, vu = defaut, -99.0  # la personne principale, sauf si une autre vient d'être citée (< 4 s)
-        for w in words:
-            if w[1] > t: break
-            for nm in noms:
-                if pools[nm] and re.sub(r"\W", "", w[0]).lower() in cles[nm]: actuel, vu = nm, w[1]
-        if t - vu > 4.0: actuel = defaut
-        pool = pools[actuel] or autres or pools[defaut]
-        if actuel != defaut and autres and k % 4 == 3: pool = autres  # respiration : stade, compétition
-        if len(set(pool)) < 4:  # trop peu de photos : une image sur deux montre le club ou le lieu, jamais la même en boucle
-            reste = [x for x in sorted(qui) if x not in pool] + [x for x in autres if x not in qui]
-            if reste and k % 2: pool = reste
-        f = pool[pos.get(actuel, 0) % len(pool)]; pos[actuel] = pos.get(actuel, 0) + 1
-        if plan and plan[-1] == f and len(pool) > 1:
-            f = pool[pos[actuel] % len(pool)]; pos[actuel] += 1
-        plan.append(f)
-    os.makedirs("imgs_plan", exist_ok=True)
-    for k, f in enumerate(plan):
-        shutil.copyfile(f"imgs/{f}", f"imgs_plan/{k:02d}.jpg")
-    json.dump({f"{k:02d}.jpg": qui.get(f, "") for k, f in enumerate(plan)}, open("imgs_plan/qui_plan.json", "w"), ensure_ascii=False)
-    shutil.rmtree("imgs"); os.rename("imgs_plan", "imgs")
-    print("montage :", [qui.get(f, "lieu") for f in plan])
-else:
-    for k in range(n, NS):  # pas assez de visuels : on réutilise ceux du sujet, jamais un autre club
-        shutil.copyfile(f"imgs/{k % n:02d}.jpg", f"imgs/{k:02d}.jpg")
+# Règle de Josy : jamais deux fois la même image dans une vidéo. Chaque image sert une seule fois ;
+# s'il y en a moins que de plans, chacune reste un peu plus longtemps à l'écran.
+libres = sorted(glob.glob("imgs/*.jpg"))
+NP = min(NS, len(libres))
+if NP < 12:
+    print(f"seulement {NP} images différentes : abandon"); json.dump({"status": "skip"}, open("brief.json", "w")); sys.exit(0)
+libres = [os.path.basename(f) for f in libres]
+cles = {nm: {w.lower() for w in re.findall(r"[\wÀ-ÿ]{4,}", nm) if w.lower() not in ("football", "club")} for nm in noms}
+principal_nom = next((nm for nm in noms if pools[nm]), "")
+plan = []
+for k in range(NP):
+    t = (k + 0.6) * TOTAL / NP
+    actuel, vu = principal_nom, -99.0  # la personne principale, sauf si une autre vient d'être citée (< 4 s)
+    for w in words:
+        if w[1] > t: break
+        for nm in noms:
+            if pools[nm] and re.sub(r"\W", "", w[0]).lower() in cles[nm]: actuel, vu = nm, w[1]
+    if t - vu > 4.0: actuel = principal_nom
+    f = next((x for x in libres if qui.get(x) == actuel), None)
+    if f is None:  # plus de photo neuve de cette personne : club ou lieu, jamais une répétition
+        f = next((x for x in libres if x not in qui), libres[0])
+    libres.remove(f); plan.append(f)
+os.makedirs("imgs_plan", exist_ok=True)
+for k, f in enumerate(plan):
+    shutil.copyfile(f"imgs/{f}", f"imgs_plan/{k:02d}.jpg")
+json.dump({f"{k:02d}.jpg": qui.get(f, "") for k, f in enumerate(plan)}, open("imgs_plan/qui_plan.json", "w"), ensure_ascii=False)
+shutil.rmtree("imgs"); os.rename("imgs_plan", "imgs")
+print("montage :", len(plan), "images différentes :", [qui.get(f, "lieu") for f in plan])
 
 # 3) config : fins de phrases + chips calés sur la voix
 tokens = [t for t in re.sub(r"\s+([:;!?»])", r"\1", b["voix"].replace("« ", "«")).split() if re.search(r"\w", t)]

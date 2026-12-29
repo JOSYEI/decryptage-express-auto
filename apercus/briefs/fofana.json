@@ -42,5 +42,13 @@
   "CHELSEA ?"
  ],
  "couverture_sous_titre": "LE MEA CULPA",
- "status": "ok"
+ "status": "ok",
+ "categories": [
+  "Stamford Bridge (stadium)",
+  "Portman Road"
+ ],
+ "exclure": [
+  "shop",
+  "boutique"
+ ]
 }
