@@ -1,0 +1,12 @@
+audio ok 38.1363289
+done 38.1363289 26
+/home/runner/work/decryptage-express-auto/decryptage-express-auto/work/../pipeline/sport/build_short.py:226: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+  od = os.path.join("out", dt.datetime.utcnow().strftime("%Y%m%d-%H%M") + "-short"); os.makedirs(od, exist_ok=True)
+/home/runner/work/decryptage-express-auto/decryptage-express-auto/work/../pipeline/sport/build_short.py:233: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+  hist.append({"date": dt.datetime.utcnow().isoformat(), "sujet": b["sujet"], "titre": b["titre"]}); json.dump(hist, open(hp, "w"), ensure_ascii=False, indent=1)
+images : Wesley Fofana (footballeur français) → 2 fichiers
+images : Xabi Alonso (footballeur et entraîneur espagnol) → 57 fichiers
+images : Chelsea FC (club de football anglais) → 49 fichiers
+images : 20 du sujet (personnes et équipes)
+montage : ['Chelsea Football Club', 'Chelsea Football Club', 'Chelsea Football Club', 'Wesley Fofana', 'Wesley Fofana', 'Wesley Fofana', 'Wesley Fofana', 'Wesley Fofana', 'Wesley Fofana', 'Wesley Fofana', 'Wesley Fofana', 'Wesley Fofana', 'Wesley Fofana', 'Wesley Fofana', 'Xabi Alonso', 'Xabi Alonso', 'Xabi Alonso', 'Wesley Fofana', 'Wesley Fofana', 'Wesley Fofana', 'Wesley Fofana', 'Wesley Fofana', 'Wesley Fofana', 'Wesley Fofana', 'Wesley Fofana', 'Wesley Fofana']
+VIDEO PRETE out/20261229-2136-short 38.1s
