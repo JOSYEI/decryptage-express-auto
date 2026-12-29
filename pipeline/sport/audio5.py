@@ -4,36 +4,57 @@ rng=np.random.default_rng(11)
 b=sp.check_output(['ffmpeg','-v','error','-i','vo_full.mp3','-f','f32le','-ac','1','-ar',str(SR),'-'])
 v=np.frombuffer(b,dtype=np.float32).copy();v=v/np.abs(v).max()*0.9
 voice=np.zeros(N,dtype=np.float32);s0=int(0.0*SR);voice[s0:s0+len(v)]=v[:N-s0]
-# cinematic music: Dm - Bb - F - A(dom) slow pads w/ detune, sub drone, build
-ch=[[146.8,174.6,220,293.7],[116.5,146.8,174.6,233.1],[87.3,130.8,174.6,220],[110,138.6,164.8,220]]
-m=np.zeros(N);per=TOT/4
-for k,c in enumerate(ch):
-    env=np.clip(np.minimum((t-k*per)/2.5,((k+1)*per+2.5-t)/2.5),0,1)
-    for fq in c:
-        for dt in (0.997,1.0,1.003):
-            m+=env*np.sin(2*np.pi*fq*dt*t+np.sin(2*np.pi*0.1*t))*0.018
-        m+=env*np.sin(2*np.pi*fq*2*t)*0.006
-sub=np.sin(2*np.pi*(36.7+ (t>per)*(-4.9)*0+0)*t)*0.07*(0.7+0.3*np.sin(2*np.pi*0.25*t))
-m+=sub
-# pulsing cinematic heartbeat
-for bt in []:
-    n=int(0.35*SR);s=int(bt*SR);tt=np.arange(n)/SR
-    m[s:s+n]+=(np.sin(2*np.pi*52*tt)*np.exp(-tt*9)*0.10)[:max(0,min(n,N-s))]
-# risers before big moments
-def riser(t0,t1,amp):
-    s=int(t0*SR);e=int(t1*SR);n=e-s;tt=np.linspace(0,1,n)
-    x=rng.standard_normal(n);ph=2*np.pi*np.cumsum(200+1800*tt**2)/SR
-    return s,(x*0.35+np.sin(ph))*tt**2*amp
-for t0,t1 in []:
-    s,r=riser(t0,t1,0.05);m[s:s+len(r)]+=r[:N-s]
-def hit(t0,f,amp):
-    s=int(t0*SR);n=int(1.8*SR);tt=np.arange(n)/SR
-    h=(np.sin(2*np.pi*f*tt*np.exp(-tt*1.5))*np.exp(-tt*2.2)+0.3*rng.standard_normal(n)*np.exp(-tt*7))*amp
-    m[s:s+n]+=h[:max(0,min(n,N-s))]
-hit(0.0,60,0.2)
-m*=np.minimum(1,np.minimum(t/1.2,(TOT-t)/2.0))
+# Musique cinématique propre à chaque vidéo : tonalité, suite d'accords, tempo et instrument sont tirés du texte de la voix
+# (même texte = même musique, autre sujet = autre musique).
+import hashlib
+g=np.random.default_rng(int(hashlib.sha256(' '.join(x[0] for x in w).encode()).hexdigest()[:12],16))
+MIN,MAJ=(0,3,7,12),(0,4,7,12)
+SUITES=[[(0,MIN),(-4,MAJ),(3,MAJ),(-5,MAJ)],[(0,MIN),(5,MIN),(-4,MAJ),(-5,MAJ)],[(0,MIN),(-2,MAJ),(-4,MAJ),(-2,MAJ)],
+        [(0,MIN),(3,MAJ),(-2,MAJ),(5,MIN)],[(0,MAJ),(-5,MAJ),(-3,MIN),(5,MAJ)],[(0,MAJ),(-3,MIN),(5,MAJ),(7,MAJ)],
+        [(0,MIN),(-5,MIN),(-4,MAJ),(-2,MAJ)],[(0,MIN),(8,MAJ),(3,MAJ),(10,MAJ)]]
+STYLES=['nappes','pulsation','arpege','piano','marche']
+base=146.83*2**(int(g.integers(-5,6))/12);suite=SUITES[int(g.integers(len(SUITES)))]
+style=STYLES[int(g.integers(len(STYLES)))];bpm=int(g.integers(72,108));beat=60/bpm;bar=4*beat
+m=np.zeros(N)
+def note(t0,dur,fq,amp,att,decay,harm):
+    s=int(t0*SR)
+    if s>=N: return
+    n=min(int(dur*SR),N-s);tt=np.arange(n)/SR
+    env=np.minimum(1,tt/att)*np.minimum(1,(dur-tt)/min(dur/3,0.6))*np.exp(-tt*decay)
+    m[s:s+n]+=sum(a_*np.sin(2*np.pi*fq*h*tt) for h,a_ in harm)*env*amp
+def drum(t0,fq,amp,decay):
+    s=int(t0*SR)
+    if s>=N: return
+    n=min(int(0.4*SR),N-s);tt=np.arange(n)/SR
+    m[s:s+n]+=np.sin(2*np.pi*fq*tt)*np.exp(-tt*decay)*amp
+DOUX=[(1,1),(2,0.3)];CLAIR=[(1,1),(2,0.5),(3,0.25),(4,0.1)]
+for k in range(int(TOT/bar)+1):
+    t0=k*bar;off,qual=suite[k%4];root=base*2**(off/12);notes=[root*2**(i/12) for i in qual]
+    fond={'nappes':1.0,'pulsation':0.45,'arpege':0.5,'piano':0.35,'marche':0.55}[style]
+    for fq in notes[:3]:
+        for d_ in (0.997,1.003): note(t0,bar+0.8,fq*d_,0.016*fond,0.7,0.05,DOUX)
+    note(t0,bar,root/2,0.06,0.15,0.15,DOUX)  # basse
+    if style=='nappes':
+        note(t0+2*beat,2*beat,notes[3]*2,0.012,0.8,0.2,DOUX)
+    elif style=='pulsation':
+        for i in range(8): note(t0+i*beat/2,beat/2,root,0.055 if i%2==0 else 0.035,0.01,6,CLAIR)
+    elif style=='arpege':
+        motif=[0,1,2,3,2,1,2,3]
+        for i in range(8): note(t0+i*beat/2,beat,notes[motif[i]]*2,0.038,0.005,5,CLAIR)
+    elif style=='piano':
+        for i in (0,1.5,2,3): 
+            for fq in notes[:3]: note(t0+i*beat,beat*1.6,fq*2,0.02,0.008,3,CLAIR)
+    else:
+        for i in range(4):
+            drum(t0+i*beat,55,0.12,10)
+            if i%2: drum(t0+i*beat+beat/2,110,0.05,18)
+        for fq in notes[:3]:
+            for i in (0,2): note(t0+i*beat,beat,fq,0.022,0.04,2,CLAIR)
+m*=np.minimum(1,np.minimum(t/1.2,(TOT-t)/2.0)).clip(0)
+m*=0.055/max(1e-6,float(np.sqrt(np.mean(m**2))))  # même volume de fond quel que soit le style
+print('musique',style,f'{base:.0f}Hz',bpm,'bpm, suite',SUITES.index(suite))
 env=np.convolve(np.abs(voice),np.ones(2205)/2205,'same');duck=1-0.55*np.clip(env*7,0,1)
-m=m*(1-0.35*np.clip(env*7,0,1))*2.6
+m=m*(1-0.35*np.clip(env*7,0,1))*1.6
 # sfx: whoosh on each cut (different sweep each), widget pops, bell
 sfx=np.zeros(N)
 def whoosh(dur,f0,f1,amp):

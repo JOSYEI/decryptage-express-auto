@@ -34,7 +34,7 @@ Pas de question dans la voix : elle va dans le commentaire épinglé. Voix Denis
 - Gros sous-titres en majuscules au centre de l'écran (2 à 3 mots), mot prononcé en cyan. Aucun emoji.
 - Une image toutes les 1,5 s, avec un petit zoom et un flash à chaque coupe, couleurs naturelles.
 - Bouton rouge « S'ABONNER » avec cloche sur la dernière phrase, cercle et son de cloche 1,5 s après.
-- Musique d'ambiance cinématique sous la voix, aucun bruitage aux changements d'image ; vidéo = fin de voix + 2,6 s.
+- Musique cinématique différente à chaque vidéo (tonalité, accords, tempo et instrument tirés du texte de la voix, demandé par Josy le 29/12/2026), aucun bruitage aux changements d'image ; vidéo = fin de voix + 2,6 s.
 
 ## Images : montrer les personnes et les équipes du sujet
 - On est une chaîne d'information sport : les photos et vidéos des sportifs, entraîneurs et clubs dont on parle sont la priorité. L'ancienne règle « jamais de personnes » est supprimée.
