@@ -62,7 +62,7 @@ def photo(T):
     z = 1.0 + 0.14 * (a if zin else 1 - a) + 0.05 * ease(1 - lt / 0.12)
     ch = min(im.height, im.width * H / W) / z
     cw = ch * W / H
-    dirs = [(0.45, 0.3), (0.55, 0.35), (0.5, 0.25), (0.45, 0.4), (0.55, 0.3)]  # cadrage centré, haut de l'image (visages)
+    dirs = [(0.45, 0.12), (0.55, 0.18), (0.5, 0.1), (0.45, 0.2), (0.55, 0.15)]  # cadrage centré, haut de l'image (visages)
     fx, fy = dirs[k % 5]
     fx = fx + (0.5 - fx) * 0.4 * a
     px = (im.width - cw) * fx

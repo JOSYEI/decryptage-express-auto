@@ -140,13 +140,15 @@ if noms and any(pools.values()):
     def cle(nm):  # mots qui désignent l'entité dans la voix (nom de famille, nom du club)
         return {w.lower() for w in re.findall(r"[\wÀ-ÿ]{4,}", nm) if w.lower() not in ("football", "club")}
     cles = {nm: cle(nm) for nm in noms}
-    pos = {nm: 0 for nm in noms}; plan = []; actuel = defaut
+    pos = {nm: 0 for nm in noms}; plan = []
     for k in range(NS):
         t = (k + 0.6) * SC
+        actuel, vu = defaut, -99.0  # la personne principale, sauf si une autre vient d'être citée (< 4 s)
         for w in words:
             if w[1] > t: break
             for nm in noms:
-                if pools[nm] and re.sub(r"\W", "", w[0]).lower() in cles[nm]: actuel = nm
+                if pools[nm] and re.sub(r"\W", "", w[0]).lower() in cles[nm]: actuel, vu = nm, w[1]
+        if t - vu > 4.0: actuel = defaut
         pool = pools[actuel] or autres or pools[defaut]
         if actuel != defaut and autres and k % 4 == 3: pool = autres  # respiration : stade, compétition
         f = pool[pos.get(actuel, 0) % len(pool)]; pos[actuel] = pos.get(actuel, 0) + 1

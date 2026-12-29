@@ -6,7 +6,7 @@ Sources : Wikidata (photo officielle P18, catégorie Commons P373) et Wikimedia 
 Les vidéos (ex. une interview publiée sous CC BY) sont découpées en images fixes.
 Les homonymes sont écartés : un fichier dont la description parle d'un autre sport est refusé.
 """
-import hashlib, json, os, re, subprocess as sp, time, urllib.parse, urllib.request
+import hashlib, json, os, re, subprocess as sp, time, urllib.error, urllib.parse, urllib.request
 
 UA = "DecryptageExpress/1.0 (https://decryptageexpress.com)"
 SPORTS = {
@@ -24,12 +24,17 @@ JUNK = re.compile(r"logo|crest|ecusson|blason|map|diagram|flag|seal|chart|icon|s
 
 
 def get(url, binary=False):
-    for a in range(3):
+    """Requête Wikimedia avec relances patientes : en cas de limite de débit (429), on attend plus longtemps."""
+    for a in range(6):
         try:
             r = urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=40).read()
             return r if binary else json.loads(r)
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                return None
+            time.sleep((15 if e.code == 429 else 4) * (a + 1))
         except Exception:
-            time.sleep(3 + 4 * a)
+            time.sleep(4 * (a + 1))
     return None
 
 
