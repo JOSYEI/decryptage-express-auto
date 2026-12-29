@@ -37,11 +37,12 @@ Pas de question dans la voix : elle va dans le commentaire épinglé. Voix Denis
 - Musique cinématique différente à chaque vidéo (tonalité, accords, tempo et instrument tirés du texte de la voix, demandé par Josy le 29/12/2026), aucun bruitage aux changements d'image ; vidéo = fin de voix + 2,6 s.
 
 ## Images : montrer les personnes et les équipes du sujet
+- **Jamais de doublon dans une vidéo (règle de Josy, 29/12/2026)** : chaque image n'apparaît qu'une fois, un seul plan par vidéo source, les images trop ressemblantes sont écartées.
 - On est une chaîne d'information sport : les photos et vidéos des sportifs, entraîneurs et clubs dont on parle sont la priorité. L'ancienne règle « jamais de personnes » est supprimée.
 - Ordre : personnes du sujet, puis équipes, puis lieux (stade, compétition) en complément seulement.
 - Source : Wikimedia Commons et Wikidata (photos et vidéos sous licence libre, par exemple une interview publiée sous CC BY). Les vidéos sont découpées en images fixes.
 - Recadrage vertical automatique sur les visages. Une photo de personne sans visage visible est écartée.
 - Homonymes écartés (exemple : Wesley Fofana footballeur et Wesley Fofana rugbyman).
-- Couleurs naturelles (plus de filtre bleu désaturé). Une image toutes les 1,5 seconde, comme dans la vidéo Ramos ; le cadrage reste sur le haut des photos de personnes (visages).
+- Couleurs naturelles (plus de filtre bleu désaturé). Une image toutes les 1,5 à 3 secondes (selon le nombre d'images différentes), comme dans la vidéo Ramos ; le cadrage reste sur le haut des photos de personnes (visages).
 - Crédits (titre du fichier, auteur, licence) ajoutés automatiquement à la description.
 - Photos de presse trouvées sur Google (AFP, Getty, Reuters, clubs) : pas en automatique, car elles sont protégées. Une réclamation peut donner un avertissement pour droits d'auteur sur YouTube (trois avertissements entraînent la suppression de la chaîne). Elles ne sont utilisables qu'avec une licence ou une autorisation.

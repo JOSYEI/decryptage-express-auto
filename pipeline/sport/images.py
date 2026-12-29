@@ -20,7 +20,7 @@ SPORTS = {
 IMG = re.compile(r"\.(jpe?g)$", re.I)
 VID = re.compile(r"\.(webm|ogv)$", re.I)
 JUNK = re.compile(r"logo|crest|ecusson|blason|map|diagram|flag|seal|chart|icon|signature|graph|table|"
-                  r"screenshot|montage|collage|schema|drawing|poster|stamp|progress|platzierung|ticket", re.I)
+                  r"screenshot|montage|collage|schema|drawing|poster|stamp|progress|platzierung|ticket|shop|store|boutique|graffiti|museum|musée", re.I)
 
 
 def get(url, binary=False):
@@ -210,6 +210,13 @@ def telecharger(f, o):
     return data
 
 
+def empreinte(chemin):
+    """Empreinte visuelle 64 bits : deux images qui se ressemblent ont des empreintes proches."""
+    from PIL import Image
+    p = list(Image.open(chemin).convert("L").resize((9, 8)).getdata())
+    return sum((p[r * 9 + c] > p[r * 9 + c + 1]) << (r * 8 + c) for r in range(8) for c in range(8))
+
+
 def collecter(brief, ns, used, dossier="imgs", sport=None):
     """Remplit imgs/00.jpg… : personnes d'abord, puis équipes, puis lieux. Retourne (n, crédits)."""
     from PIL import Image
@@ -224,15 +231,21 @@ def collecter(brief, ns, used, dossier="imgs", sport=None):
             fs = candidats(ent, personne, ctx + list(brief.get("mots_cles") or []))
             print(f"images : {ent['nom']} ({ent['desc']}) → {len(fs)} fichiers")
             groupes.append((ent, fs, personne, nom))
+    for cat in brief.get("categories") or []:  # lieux liés au sujet (stades) : catégories Commons
+        fs = [f for f in fichiers_categorie(cat) if not JUNK.search(f["titre"])]
+        print(f"images : catégorie {cat} → {len(fs)} fichiers")
+        groupes.append(({"nom": cat}, fs, False, ""))
+    exclus = [x.lower() for x in brief.get("exclure") or []]
+    groupes = [(e, [f for f in fs if not any(x in f["titre"].lower() for x in exclus)], p, n_) for e, fs, p, n_ in groupes]
     files = []
     for gi, (ent, fs, personne, nom) in enumerate(groupes):
         lot = []
         for f in fs:
-            if len(lot) >= max(4, ns // max(1, len(groupes))):
+            if len(lot) >= ns:
                 break
             if VID.search(f["titre"]):
-                for o in images_video(f, 6, dossier, f"v{gi}_{len(lot)}"):
-                    lot.append((o, f, False, nom))  # déjà recadrée sur le visage
+                for o in images_video(f, 3, dossier, f"v{gi}_{len(lot)}")[:1]:  # un seul plan par vidéo : jamais de doublon
+                    lot.append((o, f, False, nom))
             elif IMG.search(f["titre"]) and min(f["w"], f["h"]) >= 500:
                 lot.append((None, f, personne, nom))
         files.append(lot)
@@ -244,9 +257,12 @@ def collecter(brief, ns, used, dossier="imgs", sport=None):
                 ordre.append(lot.pop(0))
     n = 0
     qui = {}
+    vues, sources = [], set()
     for o, f, visage, nom in ordre:
         if n >= ns:
             break
+        if f["url"] in sources:
+            continue
         dst = os.path.join(dossier, f"{n:02d}.jpg")
         if o:
             if not os.path.exists(o):
@@ -272,7 +288,13 @@ def collecter(brief, ns, used, dossier="imgs", sport=None):
             os.remove(dst); continue
         if h in used or min(w, hh) < 500:
             os.remove(dst); continue
-        used.add(h); qui[os.path.basename(dst)] = nom; n += 1
+        e = empreinte(dst)
+        if any(bin(e ^ v).count("1") <= 12 for v in vues):  # trop ressemblante à une image déjà prise
+            os.remove(dst); continue
+        vues.append(e); sources.add(f["url"])
+        used.add(h); n += 1
+        if nom:
+            qui[os.path.basename(dst)] = nom
         c = f"{f['titre'].replace('File:', '')} — {f['auteur'] or 'auteur Commons'} ({f['licence']})"
         if c not in credits:
             credits.append(c)

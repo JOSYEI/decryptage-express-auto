@@ -14,8 +14,8 @@ FB = os.environ.get('FONT') or '/usr/share/fonts/truetype/google-fonts/Poppins-B
 def fo(s): return ImageFont.truetype(FB, s)
 CY = (34, 211, 238); WH = (255, 255, 255); NAVY = (8, 16, 38); RD = (230, 45, 55); OR = (255, 170, 60)
 order = sorted(glob.glob('imgs/*.jpg'))
-NS = int(math.ceil(TOTAL / SC))
-order = (order * (NS // max(1, len(order)) + 1))[:NS]
+NS = len(order)  # chaque image une seule fois, réparties sur toute la durée
+SC = TOTAL / NS
 _c = {}
 def img(k):
     if k not in _c:
