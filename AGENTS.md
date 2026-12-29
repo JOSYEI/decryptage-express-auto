@@ -9,7 +9,7 @@ Dernière mise à jour : 20/12/2026, 23h45 (Paris), par audit lecture seule.
 ## 1. Identité du projet
 
 - **Média** : Décryptage Express. Propriétaire : Josy (EI JOSY).
-- **Positionnement** : actualité sportive **multisport** (football, rugby, F1, tennis, basket, cyclisme, hand, judo…), format Short vertical d'environ 22 secondes, ton direct, faits vérifiés, une question à deux camps, appel à l'abonnement à la fin.
+- **Positionnement** : actualité sportive **multisport** (football, rugby, F1, tennis, basket, cyclisme, hand, judo…), format Short vertical sur le modèle de la vidéo Ramos du 01/12/2026 (25 à 35 s, récit en 4 temps, photos des personnes du sujet, aucune publication sans validation de Josy) : voir `pipeline/sport/CONSIGNES.md`, qui fait foi.
 - **Direction abandonnée** : le « rugby uniquement » (XV de France, Top 14, Dupont, Ramos, Etzebeth…). Elle a structuré le projet jusqu'à mi-décembre. Elle ne doit pas revenir : ni dans les requêtes de veille, ni dans les bios, ni dans les titres. Un agent qui voit encore « rugby » dans un réglage doit le signaler comme obsolète, pas le réutiliser.
 - **Objectif économique** : monétiser l'audience (AdSense sur le blog, liens d'affiliation multisport), faire croître les abonnés, et alimenter le site `decryptageexpress.com`.
 

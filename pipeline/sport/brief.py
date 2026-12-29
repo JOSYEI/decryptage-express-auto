@@ -428,28 +428,34 @@ Réponds UNIQUEMENT en JSON : {{"status":"ok","sujet":"titre court du sujet","mo
     print("fiches de contexte :", [f["titre"] for f in fiches])
     SRC = json.dumps(textes, ensure_ascii=False)
     CTX = json.dumps(fiches, ensure_ascii=False)
-    P2 = f"""Tu es journaliste sportif et rédacteur pour « Décryptage Express », chaîne d'information sport. Format : Short vertical de 40 à 55 secondes qui RACONTE l'affaire de façon claire et professionnelle : quelqu'un qui n'a jamais entendu parler du sujet doit tout comprendre. Sujet : {sujet}.
+    P2 = f"""Tu es journaliste sportif pour « Décryptage Express », chaîne d'information sport. Tu écris un Short vertical d'environ 25 à 35 secondes sur le MODÈLE EXACT de notre vidéo de référence. Sujet : {sujet}.
 Articles de presse sur l'affaire : {SRC}
 Fiches de contexte (Wikipédia) sur les personnes et clubs : {CTX}
-Étape 1 : liste les FAITS PRÉCIS de l'affaire (qui, quoi, quand, où, chiffres, citations attribuées, décisions, conséquences) présents dans les articles de presse, et 2 ou 3 faits de CONTEXTE tirés des fiches (âge, poste, club, année d'arrivée, montant du transfert, palmarès utile). Il faut au moins 6 faits. Si les articles sont trop vagues, réponds {{"status":"skip","why":"trop vague"}}.
-Étape 2 : écris la voix off de 105 à 135 mots, tutoiement, phrases courtes et complètes, ton de journaliste, dans CET ordre :
- 1) ACCROCHE (1 phrase) : l'information du jour, forte et claire ;
- 2) QUI (1 phrase) : présente la personne avec 1 ou 2 éléments de contexte (club, poste, âge, transfert…) ;
- 3) LE RÉCIT dans l'ordre chronologique (3 à 5 phrases) : ce qui s'est passé, quand, la réaction des autres (club, entraîneur, supporters, adversaires), avec DATES et CHIFFRES, et au moins UNE CITATION exacte entre guillemets attribuée à son auteur ;
- 4) LE DÉCRYPTAGE (1 ou 2 phrases) : pourquoi c'est important, ce qui peut se passer ensuite (prochain match, mercato, sanction…), uniquement déduit des sources ;
- 5) une QUESTION courte qui oppose deux camps (« Pardon sincère ou trop tard ? », « Scandale ou choix justifié ? »…) ;
- 6) EXACTEMENT « Dis-le en commentaire et abonne-toi ! ».
-Chaque phrase apporte une information. Nomme les personnes au lieu d'enchaîner les pronoms. Aucun fait, chiffre ou nom absent des sources ci-dessus.
+VIDÉO DE RÉFÉRENCE (à imiter pour le ton, la structure, le titre, la description et la couverture ; ne pas en reprendre les faits) :
+ titre : « XV de France : Thomas Ramos cash sur son accrochage avec Eben Etzebeth »
+ voix : « Après la victoire spectaculaire du XV de France face à l'Afrique du Sud, 40 à 34 en finale à Twickenham, la tension ne retombe pas. Visé par les critiques de la star sud-africaine Eben Etzebeth, Thomas Ramos est revenu avec franchise sur leur altercation survenue juste avant la dernière transformation du match. Récit d'un choc au sommet entaché de chambrages et de déclarations poivrées. Abonne-toi à Décryptage Express. »
+ carte : {{"grand":"40 - 34","ligne":"FRANCE · AFRIQUE DU SUD","petite":"FINALE · TWICKENHAM"}}
+ étiquettes : ["FINALE À TWICKENHAM","THOMAS RAMOS RÉPOND","CHOC AU SOMMET"]
+ couverture : surtitre « XV DE FRANCE », lignes ["RAMOS","VS","ETZEBETH"], sous-titre « L'ACCROCHAGE QUI FÂCHE »
+Étape 1 : liste les FAITS PRÉCIS (qui, quoi, quand, où, chiffres, citations attribuées) présents dans les articles, et 1 ou 2 faits de contexte tirés des fiches. Il en faut au moins 4. Si les articles sont trop vagues, réponds {{\"status\":\"skip\",\"why\":\"trop vague\"}}.
+Étape 2 : écris la voix off de 55 à 75 mots, style dépêche de journaliste à la troisième personne (pas de tutoiement avant l'appel final), en 4 temps :
+ 1) LE CONTEXTE : une phrase qui pose l'événement d'origine avec le chiffre clé (score, montant, date, lieu), puis la tension (« Après …, la tension ne retombe pas. ») ;
+ 2) LE PERSONNAGE ET LE FAIT : qui est visé ou qui attaque, présenté par sa qualité (« la star sud-africaine », « le défenseur de Chelsea »), puis ce qu'il a dit ou fait, à quel moment précis, avec une citation courte entre guillemets si les articles en donnent une ;
+ 3) LA PHRASE DE RÉCIT : une phrase nominale qui résume l'affaire en mots forts (« Récit d'un choc au sommet entaché de chambrages et de déclarations poivrées. », « Retour sur un mea culpa qui ne calme pas les supporters. ») ;
+ 4) EXACTEMENT « Abonne-toi à Décryptage Express. »
+Pas de question dans la voix. Nomme les personnes en entier la première fois. Chaque phrase découle de la précédente. Aucun fait, chiffre ou nom absent des sources ci-dessus.
 Étape 3 : métadonnées. Réponds UNIQUEMENT en JSON :
 {{"status":"ok","sujet":"{sujet}","faits":["..."],"voix":"...","chips":["une étiquette MAJUSCULES de 22 caractères max par phrase de la voix, dans l'ordre"],
+ "carte":{{"grand":"le chiffre clé, 12 caractères max (score « 40 - 34 », montant « 81 M€ », date « 23 NOV. »)","ligne":"QUI · QUI ou QUI · QUOI en majuscules","petite":"CONTEXTE · LIEU en majuscules"}},
  "personnes":["noms complets des personnes à montrer à l'image, la plus importante d'abord"],
  "equipes":["noms complets des clubs ou sélections à montrer"],
  "pages_wikipedia":["4 à 8 pages Wikipédia complémentaires : stades, compétitions, villes du sujet"],
- "titre":"titre YouTube viral à mots-clés, 60 à 95 caractères, sans point final",
- "description":"description complète : accroche, résumé en 4 puces avec les dates, appel à commenter, présentation de la chaîne, decryptageexpress.com, 8 à 10 hashtags dont #DécryptageExpress",
+ "titre":"forme « Équipe ou compétition : Prénom Nom + qualificatif fort et familier (cash, sans filtre, recadré, en colère…) + sur + l'objet de l'affaire », 50 à 85 caractères, sans point final, sans emoji, sans hashtag",
+ "description":"la voix off réécrite en un paragraphe (chiffres en chiffres, entre parenthèses), sans la phrase d'abonnement ; puis une ligne vide ; puis « Abonne-toi à Décryptage Express pour l'actu décryptée. » ; puis « Images d'illustration : Wikimedia Commons (licences libres). » ; puis une ligne vide ; puis 8 hashtags sans accents collés (#Equipe #PrenomNom …). Aucun emoji",
  "tags":"15 à 18 tags nichés séparés par des virgules, 400 caractères maximum",
- "commentaire_epingle":"la même question à deux camps + invitation à s'abonner",
- "couverture":["MOT 1","MOT 2","MOT 3 !"],"couverture_sous_titre":"sous-titre court en majuscules"}}"""
+ "commentaire_epingle":"une question courte qui oppose deux camps sur l'affaire + invitation à s'abonner",
+ "surtitre":"équipe ou compétition en majuscules (« XV DE FRANCE », « CHELSEA », « LIGUE 1 »)",
+ "couverture":["NOM DU PREMIER","VS (s'il y a deux camps) sinon un verbe court","NOM DU SECOND ou l'enjeu en un ou deux mots"],"couverture_sous_titre":"sous-titre court en majuscules, ton du modèle (« L'ACCROCHAGE QUI FÂCHE »)"}}"""
     b = None
     for _ in range(3):
         b = jparse(llm(P2))
@@ -459,10 +465,10 @@ Chaque phrase apporte une information. Nomme les personnes au lieu d'enchaîner 
         exclus.append(sujet); last = (b or {}).get("why") or "réponse invalide"; print("écarté :", last); continue
     v = (b.get("voix") or "").strip()
     nb = len(v.split())
-    for _ in range(2):  # trop long pour un Short de 55 s : le modèle condense en gardant l'essentiel
-        if nb <= 140:
+    for _ in range(2):  # trop long pour un Short d’environ 30 s : le modèle condense en gardant l'essentiel
+        if nb <= 80:
             break
-        P4 = f"""Condense cette voix off de Short à 110-130 mots MAXIMUM (elle en compte {nb}). Garde : l'accroche, la présentation de la personne, le récit chronologique avec dates, chiffres et la citation, le décryptage (enjeu), la question, et finis EXACTEMENT par « Dis-le en commentaire et abonne-toi ! ». N'ajoute aucun fait nouveau.
+        P4 = f"""Condense cette voix off de Short à 60-70 mots MAXIMUM (elle en compte {nb}). Garde les 4 temps du modèle : le contexte avec le chiffre clé, le personnage et le fait (avec la citation), la phrase de récit, et finis EXACTEMENT par « Abonne-toi à Décryptage Express. ». N'ajoute aucun fait nouveau.
 Voix : {v}
 Réponds UNIQUEMENT en JSON : {{"voix":"...","chips":["une étiquette MAJUSCULES de 22 caractères max par phrase, dans l'ordre"]}}"""
         r2 = jparse(llm(P4)) or {}
@@ -471,7 +477,7 @@ Réponds UNIQUEMENT en JSON : {{"voix":"...","chips":["une étiquette MAJUSCULES
             b["voix"] = v
             if r2.get("chips"):
                 b["chips"] = r2["chips"]
-    if not 95 <= nb <= 145 or not v.endswith("abonne-toi !") or len(b.get("faits") or []) < 6:
+    if not 50 <= nb <= 82 or not v.endswith("Abonne-toi à Décryptage Express.") or len(b.get("faits") or []) < 4:
         exclus.append(sujet); last = f"voix invalide ({nb} mots, {len(b.get('faits') or [])} faits)"; print("écarté :", last); continue
     corpus = re.sub(r"\s+", " ", (SRC + CTX + DOC).lower().replace("’", "'")) + " franceinfo rmc sport lequipe l'équipe le monde le parisien eurosport ouest-france yahoo"
     sans_tete = re.sub(r"(^|[.!?]\s+)\S+", r"\1", v)

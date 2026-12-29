@@ -1,5 +1,5 @@
 import json,os,numpy as np,subprocess as sp,wave
-SR=44100;w=json.load(open('vo_full.json'));VOE=w[-1][2];TOT=VOE+1.4;N=int(TOT*SR);t=np.arange(N)/SR
+SR=44100;w=json.load(open('vo_full.json'));VOE=w[-1][2];TOT=VOE+2.6;N=int(TOT*SR);t=np.arange(N)/SR
 rng=np.random.default_rng(11)
 b=sp.check_output(['ffmpeg','-v','error','-i','vo_full.mp3','-f','f32le','-ac','1','-ar',str(SR),'-'])
 v=np.frombuffer(b,dtype=np.float32).copy();v=v/np.abs(v).max()*0.9
@@ -43,10 +43,9 @@ def whoosh(dur,f0,f1,amp):
     # crude lowpass moving average varying
     k=int(rng.integers(6,40));y=np.convolve(y,np.ones(k)/k,'same')*1.6
     return y*amp
-SC=float(os.environ.get('SC','2.4'))  # même rythme que les images (v5_auto.py)
-NS=int(np.ceil(TOT/SC))
+# modèle Ramos : aucun bruitage aux changements d'image (boucle volontairement vide)
 for k in []:
-    tc=k*SC;d=rng.uniform(0.35,0.6);f0=rng.uniform(250,900);f1=rng.uniform(1200,3200)
+    tc=k*1.5;d=rng.uniform(0.35,0.6);f0=rng.uniform(250,900);f1=rng.uniform(1200,3200)
     if k%2:f0,f1=f1,f0
     x=whoosh(d,f0,f1,0.075);s=int((tc-d*0.6)*SR);
     if s<0:continue
@@ -56,7 +55,9 @@ def pop(t0,f):
     x=np.sin(2*np.pi*f*tt*(1+tt*3))*np.exp(-tt*22)*0.03;sfx[s:s+n]+=x[:max(0,min(n,N-s))]
 for s,f in zip([0.35,3.7,6.1,9.3,13.8,16.2,18.4,20.2],[620,740,540,880,460,700,500,820]):
     pass
-ct=VOE-2.0+1.5+0.05
+# cloche au moment où le cercle apparaît autour du bouton S'ABONNER (1,55 s après son arrivée)
+cfg=json.load(open('cfg.json')) if os.path.exists('cfg.json') else {}
+ct=(cfg.get('cta') if cfg.get('cta') is not None else VOE-2.0)+1.5+0.05
 for dly,f in [(0,1568),(0.2,2093)]:
     s=int((ct+dly)*SR);n=int(1.4*SR);tt=np.arange(n)/SR
     sfx[s:s+n]+=((np.sin(2*np.pi*f*tt)+0.5*np.sin(2*np.pi*f*2.76*tt))*np.exp(-tt*4)*0.07)[:N-s]

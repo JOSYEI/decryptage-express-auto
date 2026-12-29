@@ -59,12 +59,13 @@ def resserrer(words, pause=0.20):
     return new
 
 words = resserrer(words)
-TOTAL = words[-1][2] + 1.4
-if not 30 <= TOTAL <= 70:
-    print(f"durée {TOTAL:.1f}s hors 30–70 s : abandon"); json.dump({"status": "skip"}, open("brief.json", "w")); sys.exit(0)
+TOTAL = words[-1][2] + 2.6  # modèle Ramos : fin de voix + 2,6 s (bouton S'ABONNER et cloche)
+DMIN, DMAX = float(os.environ.get("DUREE_MIN", "20")), float(os.environ.get("DUREE_MAX", "40"))
+if not DMIN <= TOTAL <= DMAX:
+    print(f"durée {TOTAL:.1f}s hors {DMIN:.0f}–{DMAX:.0f} s : abandon"); json.dump({"status": "skip"}, open("brief.json", "w")); sys.exit(0)
 sys.path.insert(0, HERE)
 import images
-SC = float(os.environ.setdefault("SC", "2.4"))  # durée d'affichage d'une image (s), lue aussi par v5_auto.py
+SC = float(os.environ.setdefault("SC", "1.5"))  # durée d'affichage d'une image (s), lue aussi par v5_auto.py
 NS = int(math.ceil(TOTAL / SC))
 
 # 2) images neuves, dédoublonnées : d'abord les PERSONNES et ÉQUIPES du sujet (photos et vidéos
@@ -158,6 +159,7 @@ if noms and any(pools.values()):
     os.makedirs("imgs_plan", exist_ok=True)
     for k, f in enumerate(plan):
         shutil.copyfile(f"imgs/{f}", f"imgs_plan/{k:02d}.jpg")
+    json.dump({f"{k:02d}.jpg": qui.get(f, "") for k, f in enumerate(plan)}, open("imgs_plan/qui_plan.json", "w"), ensure_ascii=False)
     shutil.rmtree("imgs"); os.rename("imgs_plan", "imgs")
     print("montage :", [qui.get(f, "lieu") for f in plan])
 else:
@@ -183,48 +185,42 @@ if not ok:
     ends = [i for i in range(len(words) - 1) if words[i + 1][1] - words[i][2] > 0.35]; pauses = []
 brk = sorted({e for e in ends + pauses if e < len(words) - 1})
 starts = [0] + [e + 1 for e in ends if e + 1 < len(words)]
+# Carte d'information des premières secondes (score, montant, date…), comme « 40 - 34 » dans la vidéo Ramos.
+carte = b.get("carte") if isinstance(b.get("carte"), dict) and (b.get("carte") or {}).get("grand") else None
+carte_fin = min(6.0, max(3.5, words[min(len(words) - 1, 12)][1])) if carte else 0
 chips = []
 for i, (s, label) in enumerate(zip(starts, b.get("chips", []))):
-    t0 = words[s][1] + 0.1
+    if i == len(starts) - 1: continue  # la dernière phrase (appel à s'abonner) n'a pas d'étiquette
+    t0 = max(words[s][1] + 0.1, carte_fin + 0.35 if carte else 0)
     nxt = words[starts[i + 1]][1] if i + 1 < len(starts) else words[-1][1]
-    if i == len(starts) - 1: continue  # la dernière phrase (appel à commenter) n'a pas d'étiquette
-    chips.append([round(t0, 2), round(max(t0 + 1.8, nxt - 0.3), 2), label[:24]])
-json.dump({"brk": brk, "chips": chips, "cta": round(words[starts[-1]][1], 2)}, open("cfg.json", "w"), ensure_ascii=False)
+    if nxt - 0.3 - t0 < 1.5: continue
+    chips.append([round(t0, 2), round(nxt - 0.3, 2), label[:24].upper()])
+json.dump({"brk": brk, "chips": chips, "cta": round(words[starts[-1]][1], 2), "carte": carte, "carte_fin": round(carte_fin, 2)},
+          open("cfg.json", "w"), ensure_ascii=False)
 
 # 4) audio + vidéo
 sp.check_call([sys.executable, os.path.join(HERE, "audio5.py")])
 sp.check_call([sys.executable, os.path.join(HERE, "v5_auto.py")])
 
-# 5) couverture 9:16, même traitement que la vidéo
-import numpy as np
+# 5) couverture 9:16 — modèle Ramos : photo assombrie, cadre cyan centré, surtitre, NOM / VS / NOM, sous-titre orange
 W, H = 1080, 1920
 src = sorted(glob.glob("imgs/*.jpg"))[0]
 im = Image.open(src).convert("RGB"); r = max(W / im.width, H / im.height)
 im = im.resize((int(im.width * r) + 1, int(im.height * r) + 1)); l = (im.width - W) // 2; t = int((im.height - H) * 0.3)
-im = im.crop((l, t, l + W, t + H))
-a = np.asarray(im).astype(np.float32); lum = a.mean(axis=2, keepdims=True)
-a = a * 0.85 + lum * 0.15
-a = a * np.array([0.94, 0.97, 1.03]) + np.array([2, 4, 10])
-g = np.clip((np.linspace(0, 1, H)[:, None] - 0.30) / 0.70, 0, 1) ** 1.3 * 0.88
-a = a * 0.92 * (1 - g[:, :, None])
-im = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).convert("RGBA")
-d = ImageDraw.Draw(im)
+im = ImageEnhance.Brightness(im.crop((l, t, l + W, t + H))).enhance(0.45).convert("RGBA")
 F = lambda s: ImageFont.truetype(FONT, s)
-def fit(txt, size):
-    while d.textlength(txt, font=F(size)) > 940 and size > 60: size -= 6
-    return size
-def c(t, y, s, fill, st=6):
-    s = fit(t, s); d.text((W // 2, y), t, font=F(s), fill=fill, anchor="mm", stroke_width=st, stroke_fill=(0, 0, 0))
-d.rounded_rectangle((76, 95, 87, 113), radius=3, fill=(34, 211, 238))
-d.text((102, 96), "DÉCRYPTAGE", font=F(34), fill=(255, 255, 255, 240), anchor="lm")
-w1 = d.textlength("DÉCRYPTAGE", font=F(34))
-d.text((114 + w1, 96), "EXPRESS", font=F(34), fill=(34, 211, 238), anchor="lm")
-d.text((102, 134), "L'ACTU SPORT SANS BLABLA", font=F(17), fill=(255, 255, 255, 125), anchor="lm")
+ov = Image.new("RGBA", im.size, (0, 0, 0, 0)); ImageDraw.Draw(ov).rectangle((90, 600, 990, 1380), fill=(4, 14, 36, 185))
+im = Image.alpha_composite(im, ov); d = ImageDraw.Draw(im)
+d.rectangle((90, 600, 990, 1380), outline=(34, 211, 238), width=6)
+def c(t, y, s, fill, st=6, mx=800):
+    while d.textlength(t, font=F(s)) > mx and s > 14: s -= 6
+    d.text((W // 2, y), t, font=F(s), fill=fill, anchor="mm", stroke_width=st, stroke_fill=(0, 0, 0))
+c("DÉCRYPTAGE EXPRESS", 195, 46, (34, 211, 238), 2)
+c((b.get("surtitre") or b.get("competition") or "SPORT").upper(), 690, 70, (255, 255, 255), 3)
 cv = (b.get("couverture") or ["À LA UNE", "", ""]) + ["", "", ""]
-for txt, y, col in zip(cv[:3], (820, 1000, 1180), ((255, 255, 255), (34, 211, 238), (230, 45, 55))):
-    if txt: c(txt.upper(), y, 170, col)
-c((b.get("couverture_sous_titre") or "").upper(), 1330, 48, (255, 255, 255), 4)
-d.text((W // 2, 1812), "Images : Wikimedia Commons (licences libres, crédits en description)", font=F(21), fill=(255, 255, 255, 110), anchor="mm")
+for txt, y, col in zip(cv[:3], (850, 1020, 1190), ((255, 255, 255), (230, 45, 55), (255, 255, 255))):
+    if txt: c(txt.upper(), y, 90 if len(txt) <= 3 else 150, col)
+c((b.get("couverture_sous_titre") or "").upper(), 1310, 46, (255, 190, 60), 3)
 
 # 6) dossier de sortie compatible publish.py
 od = os.path.join("out", dt.datetime.utcnow().strftime("%Y%m%d-%H%M") + "-short"); os.makedirs(od, exist_ok=True)
